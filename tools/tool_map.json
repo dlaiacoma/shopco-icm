@@ -1,0 +1,35 @@
+{
+  "_comment": "Curates which service operations become ICM tools. 'read' ops become agent tools; 'write' ops become human-confirmed actions the model can only PROPOSE. Ops not listed here are not exposed to the assistant at all. 'inject' params are filled by the runtime from the signed-in session, never by the model.",
+  "services": {
+    "address": {"module": "services.address_service", "base_url_env": "ADDRESS_SVC_URL", "default_url": "http://localhost:8001"},
+    "order-status": {"module": "services.order_status_service", "base_url_env": "ORDER_STATUS_SVC_URL", "default_url": "http://localhost:8002"},
+    "tracking": {"module": "services.tracking_service", "base_url_env": "TRACKING_SVC_URL", "default_url": "http://localhost:8003"},
+    "order-mgmt": {"module": "services.order_mgmt_service", "base_url_env": "ORDER_MGMT_SVC_URL", "default_url": "http://localhost:8004"}
+  },
+  "tools": [
+    {"name": "get_customer_profile", "service": "address", "op": "GET /customers/{cid}", "inject": {"cid": "customer_id"}},
+    {"name": "list_saved_addresses", "service": "address", "op": "GET /customers/{cid}/addresses", "inject": {"cid": "customer_id"}},
+    {"name": "validate_address", "service": "address", "op": "POST /addresses/validate",
+     "note": "POST but read-only (SOP-110 §4.5)"},
+    {"name": "list_orders", "service": "order-status", "op": "GET /customers/{cid}/orders", "inject": {"cid": "customer_id"}},
+    {"name": "get_order", "service": "order-status", "op": "GET /orders/{oid}", "rename": {"oid": "order_id"}},
+    {"name": "get_order_history", "service": "order-status", "op": "GET /orders/{oid}/history", "rename": {"oid": "order_id"}},
+    {"name": "get_shipments", "service": "tracking", "op": "GET /orders/{oid}/shipments", "rename": {"oid": "order_id"}},
+    {"name": "track_package", "service": "tracking", "op": "GET /tracking/{tracking_number}"},
+    {"name": "get_eligibility", "service": "order-mgmt", "op": "GET /orders/{oid}/eligibility", "rename": {"oid": "order_id"}},
+    {"name": "list_cancel_reasons", "service": "order-mgmt", "op": "GET /cancel-reasons"}
+  ],
+  "actions": [
+    {"name": "add_saved_address", "service": "address", "op": "POST /customers/{cid}/addresses", "inject": {"cid": "customer_id"}},
+    {"name": "update_saved_address", "service": "address", "op": "PUT /customers/{cid}/addresses/{aid}", "inject": {"cid": "customer_id"}, "rename": {"aid": "address_id"}},
+    {"name": "cancel_order", "service": "order-mgmt", "op": "POST /orders/{oid}/cancel", "rename": {"oid": "order_id"}},
+    {"name": "change_ship_to", "service": "order-mgmt", "op": "PUT /orders/{oid}/shipping-address", "rename": {"oid": "order_id"}},
+    {"name": "change_quantity", "service": "order-mgmt", "op": "PATCH /orders/{oid}/items/{item_id}", "rename": {"oid": "order_id"}}
+  ],
+  "not_exposed": {
+    "GET /customer-lookup": "Phone/email verification flow (SOP-010 §4.2). Assistant users are signed in.",
+    "POST /customers/{cid}/addresses/{aid}/default": "Not delegated to the assistant. Customer uses the Account page.",
+    "DELETE /customers/{cid}/addresses/{aid}": "Not delegated to the assistant. Customer uses the Account page.",
+    "GET /statuses": "Covered by GUIDE-500 knowledge."
+  }
+}

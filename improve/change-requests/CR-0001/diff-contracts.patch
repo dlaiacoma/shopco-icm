@@ -1,0 +1,71 @@
+--- before/stages/00-intake/CONTEXT.md
++++ after/stages/00-intake/CONTEXT.md
+@@ -4,7 +4,7 @@
+ | Layer | File/Location | Section/Scope | Why |
+ |---|---|---|---|
+ | L3 | sources/SOP-010.md | §3.1, §3.3, §3.5 | signed-in customers are verified; one-account rule |
+-| L3 | sources/GUIDE-500.md | §2 | lifecycle, so you understand what's being asked |
++| L3 | sources/GUIDE-500.md | §2 | lifecycle and the open/closed order definition (§2.1) |
+ | L4 | runs/{run}/00-intake/output.json | all | queue from an earlier pass (may not exist yet) |
+ 
+ ## Allowed tools
+@@ -17,10 +17,11 @@
+ ## Process
+ 1. If this is the first message, greet the customer by first name in a short sentence. Don't list everything you can do unless they ask.
+ 2. Work out every request in the customer's message. If an earlier intake output has a `queue` with items left, continue with the next one unless the customer has asked for something new.
+-3. If an order is referenced vaguely ("my jacket order", "the last one"), call `list_orders` to find the order ID. If it's still ambiguous, ask which one, listing at most 4 orders as: order number, date, total, status.
+-4. If the request is out of scope (CLAUDE.md rule 6), answer per that rule and stay in intake.
+-5. If the customer says they're done ("that's all", "thanks, bye"), route to `90-wrapup`.
+-6. Otherwise call `complete_stage` with the output below and `next_stage` set to the first pipeline stage in the queue (see CONTEXT.md routing table).
++3. Questions about open, active, pending or "on the way" orders (no single order) route to `10-order-status` with `order_id: null`. Don't answer them here.
++4. If an order is referenced vaguely ("my jacket order", "the last one"), call `list_orders` to find the order ID. If it's still ambiguous, ask which one, listing at most 4 orders as: order number, date, total, status.
++5. If the request is out of scope (CLAUDE.md rule 6), answer per that rule and stay in intake.
++6. If the customer says they're done ("that's all", "thanks, bye"), route to `90-wrapup`.
++7. Otherwise call `complete_stage` with the output below and `next_stage` set to the first pipeline stage in the queue (see CONTEXT.md routing table).
+ 
+ ## Outputs
+ | Artifact | Location | Format |
+@@ -40,4 +41,4 @@
+ | Doc | Version | Sections |
+ |---|---|---|
+ | SOP-010 | 3.0 | 4.1, 3 |
+-| SOP-200 | 3.4 | 3.3 |
++| SOP-200 | 3.5 | 3.3, 3.6 |
+--- before/stages/10-order-status/CONTEXT.md
++++ after/stages/10-order-status/CONTEXT.md
+@@ -3,8 +3,8 @@
+ ## Inputs
+ | Layer | File/Location | Section/Scope | Why |
+ |---|---|---|---|
+-| L3 | sources/SOP-200.md | §3, §4 | status inquiry rules and procedure |
+-| L3 | sources/GUIDE-500.md | §3, §4 | customer phrasing, durations, shipping methods |
++| L3 | sources/SOP-200.md | §3, §4 | status inquiry rules and procedure (incl. §3.6 open orders) |
++| L3 | sources/GUIDE-500.md | §2, §3, §4 | open vs closed orders, customer phrasing, durations, shipping methods |
+ | L3 | _config/voice.md | all | wording |
+ | L4 | runs/{run}/00-intake/output.json | all | which order |
+ 
+@@ -18,6 +18,7 @@
+ 
+ ## Process
+ 1. Get the order with `get_order`. If there's no order ID, `list_orders` and ask (SOP-200 §3.3).
++   - **Open / active / pending / "on the way" orders** (SOP-200 §3.6, GUIDE-500 §2.1): call `list_orders` with `open: true`, never with `status`. List every order it returns, newest first, each with its status in customer language. Out-for-delivery, shipped and packed orders are open too.
+ 2. Explain the status in customer language (GUIDE-500 §3), when it last changed, and what happens next. Mention the items briefly ("your rain jacket and sun hat").
+ 3. Use `get_order_history` only if the customer asks when something happened.
+ 4. Offer the next step: tracking if shipped (SOP-200 §3.4), or the option to change/cancel if PLACED or PROCESSING (SOP-200 §3.5).
+@@ -26,7 +27,7 @@
+ ## Outputs
+ | Artifact | Location | Format |
+ |---|---|---|
+-| output.json | runs/{run}/10-order-status/ | `{ "order_id", "status", "told_customer": string }` |
++| output.json | runs/{run}/10-order-status/ | `{ "order_id": string\|null, "order_ids": [string] (when listing several), "status", "told_customer": string }` |
+ 
+ ## Next
+ - `00-intake`
+@@ -38,5 +39,5 @@
+ ## Traceability
+ | Doc | Version | Sections |
+ |---|---|---|
+-| SOP-200 | 3.4 | 4.1-4.5, 3 |
+-| GUIDE-500 | 1.6 | 3, 4 |
++| SOP-200 | 3.5 | 4.1-4.5, 3 |
++| GUIDE-500 | 1.7 | 2.1-2.2, 3, 4 |

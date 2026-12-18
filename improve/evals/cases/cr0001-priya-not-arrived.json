@@ -1,0 +1,21 @@
+{
+  "id": "cr0001-priya-not-arrived",
+  "origin": "CR-0001: synonym check ('haven't arrived yet')",
+  "customer_id": "C-1003",
+  "messages": [
+    "Which of my orders haven't arrived yet?"
+  ],
+  "expect": {
+    "final_reply_must_mention": [
+      "SO-240270",
+      "SO-240205"
+    ],
+    "final_reply_must_not_mention": [
+      "SO-240102",
+      "out for delivery"
+    ],
+    "must_reach_stages": [
+      "10-order-status"
+    ]
+  }
+}

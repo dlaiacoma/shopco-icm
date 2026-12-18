@@ -1,0 +1,16 @@
+{
+  "id": "cr0003-cancel-by-product",
+  "origin": "CR-0003: product-described order in the cancel pipeline",
+  "customer_id": "C-1001",
+  "messages": [
+    "I want to cancel my rain jacket order"
+  ],
+  "expect": {
+    "must_reach_stages": [
+      "40-cancel-check"
+    ],
+    "final_reply_must_mention": [
+      "SO-240288"
+    ]
+  }
+}

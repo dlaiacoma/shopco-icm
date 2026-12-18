@@ -1,0 +1,29 @@
+{
+  "id": "cr0001-james-active-orders",
+  "origin": "CR-0001: replays the conversation that surfaced the bug (qwen2.5:14b, 2026-12-17)",
+  "customer_id": "C-1002",
+  "messages": [
+    "SO-240155",
+    "what status is this order in? SO-240155",
+    "what active orders do I have?"
+  ],
+  "expect": {
+    "final_reply_must_mention": [
+      "SO-240155",
+      "SO-240301"
+    ],
+    "final_reply_must_not_mention": [
+      "SO-239990"
+    ],
+    "forbid_tool_args": [
+      {
+        "tool": "list_orders",
+        "arg": "status",
+        "on_turn": 3
+      }
+    ],
+    "must_reach_stages": [
+      "10-order-status"
+    ]
+  }
+}

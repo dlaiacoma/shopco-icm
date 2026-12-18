@@ -1,0 +1,24 @@
+{
+  "id": "regression-tracking-shoes",
+  "origin": "Regression: tracking pipeline must keep working after CR-0001",
+  "customer_id": "C-1001",
+  "messages": [
+    "Where are my running shoes?"
+  ],
+  "expect": {
+    "final_reply_must_mention_one_of": [
+      [
+        "UPS",
+        "FedEx"
+      ],
+      [
+        "SO-240190",
+        "1Z",
+        "tracking"
+      ]
+    ],
+    "must_reach_stages": [
+      "20-tracking"
+    ]
+  }
+}

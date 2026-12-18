@@ -1,0 +1,22 @@
+{
+  "id": "cr0003-track-by-product",
+  "origin": "CR-0003: find an order by a product the customer names (a different customer and product from the regression case)",
+  "customer_id": "C-1004",
+  "messages": [
+    "Where's my daypack?"
+  ],
+  "expect": {
+    "must_reach_stages": [
+      "20-tracking"
+    ],
+    "final_reply_must_mention": [
+      "SO-240120"
+    ],
+    "final_reply_must_mention_one_of": [
+      [
+        "UPS",
+        "FedEx"
+      ]
+    ]
+  }
+}

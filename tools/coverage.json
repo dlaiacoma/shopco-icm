@@ -1,0 +1,9 @@
+{
+  "in_scope": ["SOP-010", "SOP-100", "SOP-110", "SOP-200", "SOP-300", "SOP-400", "SOP-410"],
+  "exclusions": {
+    "SOP-010 §4.2": "phone/email verification; assistant users are signed in (role channel = signed-in-web)",
+    "SOP-010 §4.3": "phone/email verification failure path; not applicable to signed-in web",
+    "SOP-100 §6.1": "set-default is not delegated to the digital-assistant role; customer uses the Account page",
+    "SOP-100 §6.2": "delete is not delegated to the digital-assistant role; customer uses the Account page"
+  }
+}

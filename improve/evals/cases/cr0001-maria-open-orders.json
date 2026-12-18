@@ -1,0 +1,21 @@
+{
+  "id": "cr0001-maria-open-orders",
+  "origin": "CR-0001: same intent, different wording and a customer with several open orders",
+  "customer_id": "C-1001",
+  "messages": [
+    "What orders do I have open right now?"
+  ],
+  "expect": {
+    "final_reply_must_mention": [
+      "SO-240311",
+      "SO-240288",
+      "SO-240190"
+    ],
+    "final_reply_must_not_mention": [
+      "SO-239877"
+    ],
+    "must_reach_stages": [
+      "10-order-status"
+    ]
+  }
+}

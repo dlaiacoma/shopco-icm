@@ -1,0 +1,6 @@
+check   5 problem(s)  ->  icm/_build/trace-report.md
+  ! 00-intake: DRIFT. Cites SOP-200 v3.5, but the source is v3.6
+  ! 00-intake: loads GUIDE-500 but doesn't cite it in Traceability, so version drift can't be detected
+  ! 10-order-status: DRIFT. Cites SOP-200 v3.5, but the source is v3.6
+  ! 20-tracking: loads GUIDE-500 but doesn't cite it in Traceability, so version drift can't be detected
+  ! 40-cancel-check: loads SOP-200 but doesn't cite it in Traceability, so version drift can't be detected

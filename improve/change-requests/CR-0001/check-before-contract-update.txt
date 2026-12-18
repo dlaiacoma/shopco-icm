@@ -1,0 +1,4 @@
+check   3 problem(s)  ->  icm/_build/trace-report.md
+  ! 00-intake: DRIFT. Cites SOP-200 v3.4, but the source is v3.5
+  ! 10-order-status: DRIFT. Cites SOP-200 v3.4, but the source is v3.5
+  ! 10-order-status: DRIFT. Cites GUIDE-500 v1.6, but the source is v1.7

@@ -1,0 +1,617 @@
+{
+  "generated_from": "tools/tool_map.json + live OpenAPI",
+  "generated": "2026-12-17",
+  "versions": {
+    "address": "1.0.0",
+    "order-status": "1.2.0",
+    "tracking": "1.0.0",
+    "order-mgmt": "1.0.0"
+  },
+  "entries": [
+    {
+      "name": "get_customer_profile",
+      "kind": "tool",
+      "service": "address",
+      "base_url_env": "ADDRESS_SVC_URL",
+      "default_url": "http://localhost:8001",
+      "method": "GET",
+      "path": "/customers/{customer_id}",
+      "source_op": "GET /customers/{cid}",
+      "path_params": [
+        "customer_id"
+      ],
+      "query_params": [],
+      "body_params": [],
+      "inject": [
+        "customer_id"
+      ],
+      "description": "Get Customer",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    },
+    {
+      "name": "list_saved_addresses",
+      "kind": "tool",
+      "service": "address",
+      "base_url_env": "ADDRESS_SVC_URL",
+      "default_url": "http://localhost:8001",
+      "method": "GET",
+      "path": "/customers/{customer_id}/addresses",
+      "source_op": "GET /customers/{cid}/addresses",
+      "path_params": [
+        "customer_id"
+      ],
+      "query_params": [],
+      "body_params": [],
+      "inject": [
+        "customer_id"
+      ],
+      "description": "List Addresses",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    },
+    {
+      "name": "validate_address",
+      "kind": "tool",
+      "service": "address",
+      "base_url_env": "ADDRESS_SVC_URL",
+      "default_url": "http://localhost:8001",
+      "method": "POST",
+      "path": "/addresses/validate",
+      "source_op": "POST /addresses/validate",
+      "path_params": [],
+      "query_params": [],
+      "body_params": [
+        "line1",
+        "line2",
+        "city",
+        "state",
+        "zip"
+      ],
+      "inject": [],
+      "description": "Validate and standardize an address. Read-only; never changes data.\n\nstatus: VALID | CORRECTED (use the candidate after the customer confirms) |\nNEEDS_UNIT (multi-unit building, apartment/suite required) | INVALID (POST but read-only (SOP-110 \u00a74.5))",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "line1": {
+            "type": "string"
+          },
+          "line2": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "city": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "zip": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "line1",
+          "city",
+          "state",
+          "zip"
+        ]
+      }
+    },
+    {
+      "name": "list_orders",
+      "kind": "tool",
+      "service": "order-status",
+      "base_url_env": "ORDER_STATUS_SVC_URL",
+      "default_url": "http://localhost:8002",
+      "method": "GET",
+      "path": "/customers/{customer_id}/orders",
+      "source_op": "GET /customers/{cid}/orders",
+      "path_params": [
+        "customer_id"
+      ],
+      "query_params": [
+        "open",
+        "status"
+      ],
+      "body_params": [],
+      "inject": [
+        "customer_id"
+      ],
+      "description": "A customer's orders, newest first, with item names.\nv1.1 (CR-0001): `open` filter. v1.2 (CR-0003): `items` (names) so an order can be found by product.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "open": {
+            "type": "boolean",
+            "description": "true = only open orders (anything not DELIVERED or CANCELLED, per GUIDE-500 \u00a72.1). Use this for 'active/open/pending orders'.",
+            "default": false
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Exact single status, e.g. SHIPPED. Do NOT use this to find open/active orders; use open=true."
+          }
+        },
+        "required": []
+      }
+    },
+    {
+      "name": "get_order",
+      "kind": "tool",
+      "service": "order-status",
+      "base_url_env": "ORDER_STATUS_SVC_URL",
+      "default_url": "http://localhost:8002",
+      "method": "GET",
+      "path": "/orders/{order_id}",
+      "source_op": "GET /orders/{oid}",
+      "path_params": [
+        "order_id"
+      ],
+      "query_params": [],
+      "body_params": [],
+      "inject": [],
+      "description": "Get Order",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id"
+        ]
+      }
+    },
+    {
+      "name": "get_order_history",
+      "kind": "tool",
+      "service": "order-status",
+      "base_url_env": "ORDER_STATUS_SVC_URL",
+      "default_url": "http://localhost:8002",
+      "method": "GET",
+      "path": "/orders/{order_id}/history",
+      "source_op": "GET /orders/{oid}/history",
+      "path_params": [
+        "order_id"
+      ],
+      "query_params": [],
+      "body_params": [],
+      "inject": [],
+      "description": "Order History",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id"
+        ]
+      }
+    },
+    {
+      "name": "get_shipments",
+      "kind": "tool",
+      "service": "tracking",
+      "base_url_env": "TRACKING_SVC_URL",
+      "default_url": "http://localhost:8003",
+      "method": "GET",
+      "path": "/orders/{order_id}/shipments",
+      "source_op": "GET /orders/{oid}/shipments",
+      "path_params": [
+        "order_id"
+      ],
+      "query_params": [],
+      "body_params": [],
+      "inject": [],
+      "description": "All shipments for an order. Empty list = not shipped yet.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id"
+        ]
+      }
+    },
+    {
+      "name": "track_package",
+      "kind": "tool",
+      "service": "tracking",
+      "base_url_env": "TRACKING_SVC_URL",
+      "default_url": "http://localhost:8003",
+      "method": "GET",
+      "path": "/tracking/{tracking_number}",
+      "source_op": "GET /tracking/{tracking_number}",
+      "path_params": [
+        "tracking_number"
+      ],
+      "query_params": [],
+      "body_params": [],
+      "inject": [],
+      "description": "Track",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "tracking_number": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tracking_number"
+        ]
+      }
+    },
+    {
+      "name": "get_eligibility",
+      "kind": "tool",
+      "service": "order-mgmt",
+      "base_url_env": "ORDER_MGMT_SVC_URL",
+      "default_url": "http://localhost:8004",
+      "method": "GET",
+      "path": "/orders/{order_id}/eligibility",
+      "source_op": "GET /orders/{oid}/eligibility",
+      "path_params": [
+        "order_id"
+      ],
+      "query_params": [],
+      "body_params": [],
+      "inject": [],
+      "description": "What can be changed on this order right now, and why not.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id"
+        ]
+      }
+    },
+    {
+      "name": "list_cancel_reasons",
+      "kind": "tool",
+      "service": "order-mgmt",
+      "base_url_env": "ORDER_MGMT_SVC_URL",
+      "default_url": "http://localhost:8004",
+      "method": "GET",
+      "path": "/cancel-reasons",
+      "source_op": "GET /cancel-reasons",
+      "path_params": [],
+      "query_params": [],
+      "body_params": [],
+      "inject": [],
+      "description": "Cancel Reasons",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    },
+    {
+      "name": "add_saved_address",
+      "kind": "action",
+      "service": "address",
+      "base_url_env": "ADDRESS_SVC_URL",
+      "default_url": "http://localhost:8001",
+      "method": "POST",
+      "path": "/customers/{customer_id}/addresses",
+      "source_op": "POST /customers/{cid}/addresses",
+      "path_params": [
+        "customer_id"
+      ],
+      "query_params": [],
+      "body_params": [
+        "line1",
+        "line2",
+        "city",
+        "state",
+        "zip",
+        "label",
+        "make_default"
+      ],
+      "inject": [
+        "customer_id"
+      ],
+      "description": "Add Address",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "line1": {
+            "type": "string"
+          },
+          "line2": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "city": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "zip": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string",
+            "default": "Home"
+          },
+          "make_default": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "line1",
+          "city",
+          "state",
+          "zip"
+        ]
+      }
+    },
+    {
+      "name": "update_saved_address",
+      "kind": "action",
+      "service": "address",
+      "base_url_env": "ADDRESS_SVC_URL",
+      "default_url": "http://localhost:8001",
+      "method": "PUT",
+      "path": "/customers/{customer_id}/addresses/{address_id}",
+      "source_op": "PUT /customers/{cid}/addresses/{aid}",
+      "path_params": [
+        "customer_id",
+        "address_id"
+      ],
+      "query_params": [],
+      "body_params": [
+        "line1",
+        "line2",
+        "city",
+        "state",
+        "zip",
+        "label",
+        "make_default"
+      ],
+      "inject": [
+        "customer_id"
+      ],
+      "description": "Update Address",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "address_id": {
+            "type": "integer"
+          },
+          "line1": {
+            "type": "string"
+          },
+          "line2": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "city": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "zip": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string",
+            "default": "Home"
+          },
+          "make_default": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "address_id",
+          "line1",
+          "city",
+          "state",
+          "zip"
+        ]
+      }
+    },
+    {
+      "name": "cancel_order",
+      "kind": "action",
+      "service": "order-mgmt",
+      "base_url_env": "ORDER_MGMT_SVC_URL",
+      "default_url": "http://localhost:8004",
+      "method": "POST",
+      "path": "/orders/{order_id}/cancel",
+      "source_op": "POST /orders/{oid}/cancel",
+      "path_params": [
+        "order_id"
+      ],
+      "query_params": [],
+      "body_params": [
+        "reason",
+        "note"
+      ],
+      "inject": [],
+      "description": "Cancel",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "order_id",
+          "reason"
+        ]
+      }
+    },
+    {
+      "name": "change_ship_to",
+      "kind": "action",
+      "service": "order-mgmt",
+      "base_url_env": "ORDER_MGMT_SVC_URL",
+      "default_url": "http://localhost:8004",
+      "method": "PUT",
+      "path": "/orders/{order_id}/shipping-address",
+      "source_op": "PUT /orders/{oid}/shipping-address",
+      "path_params": [
+        "order_id"
+      ],
+      "query_params": [],
+      "body_params": [
+        "ship_name",
+        "line1",
+        "line2",
+        "city",
+        "state",
+        "zip"
+      ],
+      "inject": [],
+      "description": "Change Ship To",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string"
+          },
+          "ship_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "line1": {
+            "type": "string"
+          },
+          "line2": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "city": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "zip": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id",
+          "line1",
+          "city",
+          "state",
+          "zip"
+        ]
+      }
+    },
+    {
+      "name": "change_quantity",
+      "kind": "action",
+      "service": "order-mgmt",
+      "base_url_env": "ORDER_MGMT_SVC_URL",
+      "default_url": "http://localhost:8004",
+      "method": "PATCH",
+      "path": "/orders/{order_id}/items/{item_id}",
+      "source_op": "PATCH /orders/{oid}/items/{item_id}",
+      "path_params": [
+        "order_id",
+        "item_id"
+      ],
+      "query_params": [],
+      "body_params": [
+        "qty"
+      ],
+      "inject": [],
+      "description": "Change Qty",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string"
+          },
+          "item_id": {
+            "type": "integer"
+          },
+          "qty": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "description": "0 removes the line"
+          }
+        },
+        "required": [
+          "order_id",
+          "item_id",
+          "qty"
+        ]
+      }
+    }
+  ]
+}

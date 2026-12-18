@@ -1,0 +1,14 @@
+{
+  "role": "csr-tier1",
+  "description": "Example second role (not wired into the UI): a Customer Care Associate copilot on the phone. Same reads plus caller lookup; the associate executes writes in the Care Console.",
+  "channel": "phone",
+  "tools": [
+    "get_customer_profile", "list_saved_addresses", "validate_address",
+    "list_orders", "get_order", "get_order_history",
+    "get_shipments", "track_package",
+    "get_eligibility", "list_cancel_reasons"
+  ],
+  "actions": ["add_saved_address", "update_saved_address", "cancel_order", "change_ship_to", "change_quantity"],
+  "action_actor": "csr-portal",
+  "max_steps_per_turn": 12
+}

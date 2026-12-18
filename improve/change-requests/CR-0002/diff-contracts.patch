@@ -1,0 +1,182 @@
+--- before/stages/00-intake/CONTEXT.md
++++ after/stages/00-intake/CONTEXT.md
+@@ -1,5 +1,8 @@
+ # Stage 00-intake: Understand the request and route it
+ 
++> **Router only.** This stage has no data tools on purpose (CR-0002). It can't look up orders, so it can't answer
++> order questions. Its only job is to work out what the customer wants and hand off to the right pipeline.
++
+ ## Inputs
+ | Layer | File/Location | Section/Scope | Why |
+ |---|---|---|---|
+@@ -8,25 +11,27 @@
+ | L4 | runs/{run}/00-intake/output.json | all | queue from an earlier pass (may not exist yet) |
+ 
+ ## Allowed tools
+-- list_orders
+-- get_customer_profile
++(none)
+ 
+ ## Allowed actions
+ (none)
+ 
+ ## Process
+-1. If this is the first message, greet the customer by first name in a short sentence. Don't list everything you can do unless they ask.
+-2. Work out every request in the customer's message. If an earlier intake output has a `queue` with items left, continue with the next one unless the customer has asked for something new.
+-3. Questions about open, active, pending or "on the way" orders (no single order) route to `10-order-status` with `order_id: null`. Don't answer them here.
+-4. If an order is referenced vaguely ("my jacket order", "the last one"), call `list_orders` to find the order ID. If it's still ambiguous, ask which one, listing at most 4 orders as: order number, date, total, status.
+-5. If the request is out of scope (CLAUDE.md rule 6), answer per that rule and stay in intake.
+-6. If the customer says they're done ("that's all", "thanks, bye"), route to `90-wrapup`.
+-7. Otherwise call `complete_stage` with the output below and `next_stage` set to the first pipeline stage in the queue (see CONTEXT.md routing table).
++1. Work out every request in the customer's message. If an earlier intake output has a `queue` with items left, continue with the next one unless the customer has asked for something new.
++2. **Any request about an order or address goes to a pipeline. Never answer it here**, even if it looks simple. That includes a bare order number ("SO-240155"), "where is my …", "what's the status", "which orders are open", "cancel", "change". Route it with `complete_stage` in this same response. Don't ask the customer to confirm first.
++   - Put an order number, if they gave one, in `order_id`.
++   - Put the customer's own words about which order they mean ("running shoes", "the jacket order", "my last order") in `order_hint`. The pipeline stage will find the order (SOP-200 §4.1).
++   - Open/active/pending orders, with no single order, go to `10-order-status` with `order_id: null`.
++3. Stay in intake (reply without routing) **only** to:
++   - greet and ask what they need, when the message has no request ("hi");
++   - answer out-of-scope requests per CLAUDE.md rule 6;
++   - route "that's all / thanks, bye" to `90-wrapup`.
++4. When you greet, use the customer's first name once, briefly, in the same response as routing.
+ 
+ ## Outputs
+ | Artifact | Location | Format |
+ |---|---|---|
+-| output.json | runs/{run}/00-intake/ | `{ "requests": [string], "queue": [stage_id], "order_id": string\|null, "notes": string }`. `queue` is the full ordered list of pipeline entry stages, the first of which is next_stage |
++| output.json | runs/{run}/00-intake/ | `{ "requests": [string], "queue": [stage_id], "order_id": string\|null, "order_hint": string\|null, "notes": string }`. `queue` is the full ordered list of pipeline entry stages, the first of which is next_stage |
+ 
+ ## Next
+ - `10-order-status`
+@@ -41,4 +46,5 @@
+ | Doc | Version | Sections |
+ |---|---|---|
+ | SOP-010 | 3.0 | 4.1, 3 |
+-| SOP-200 | 3.5 | 3.3, 3.6 |
++| SOP-200 | 3.6 | 3.6, 4.1 |
++| GUIDE-500 | 1.7 | 2.1-2.2 |
+--- before/stages/10-order-status/CONTEXT.md
++++ after/stages/10-order-status/CONTEXT.md
+@@ -17,7 +17,7 @@
+ (none)
+ 
+ ## Process
+-1. Get the order with `get_order`. If there's no order ID, `list_orders` and ask (SOP-200 §3.3).
++1. Identify the order per SOP-200 §4.1: use `order_id` from intake's output; if it's null, call `list_orders` and match intake's `order_hint` (the customer's words, e.g. "running shoes") against each order's `items`. If exactly one matches, use it and tell the customer which order you found. Then `get_order`. If nothing matches, list up to 4 recent orders and ask (SOP-200 §3.3).
+    - **Open / active / pending / "on the way" orders** (SOP-200 §3.6, GUIDE-500 §2.1): call `list_orders` with `open: true`, never with `status`. List every order it returns, newest first, each with its status in customer language. Out-for-delivery, shipped and packed orders are open too.
+ 2. Explain the status in customer language (GUIDE-500 §3), when it last changed, and what happens next. Mention the items briefly ("your rain jacket and sun hat").
+ 3. Use `get_order_history` only if the customer asks when something happened.
+@@ -39,5 +39,5 @@
+ ## Traceability
+ | Doc | Version | Sections |
+ |---|---|---|
+-| SOP-200 | 3.5 | 4.1-4.5, 3 |
++| SOP-200 | 3.6 | 4.1-4.5, 3 |
+ | GUIDE-500 | 1.7 | 2.1-2.2, 3, 4 |
+--- before/stages/20-tracking/CONTEXT.md
++++ after/stages/20-tracking/CONTEXT.md
+@@ -4,6 +4,7 @@
+ | Layer | File/Location | Section/Scope | Why |
+ |---|---|---|---|
+ | L3 | sources/SOP-300.md | §3, §4, §5 | tracking rules, procedure, escalation table |
++| L3 | sources/SOP-200.md | §3.3, §4.1 | identifying the order by number or by product |
+ | L3 | sources/GUIDE-500.md | §4 | carriers and transit times |
+ | L3 | _config/voice.md | all | never over-promise dates |
+ | L4 | runs/{run}/00-intake/output.json | all | which order or tracking number |
+@@ -18,7 +19,7 @@
+ (none)
+ 
+ ## Process
+-1. Get shipments for the order (`get_shipments`) or use the tracking number (`track_package`).
++1. Identify the order per SOP-200 §4.1: use `order_id` from intake's output; if it's null, call `list_orders` and match intake's `order_hint` (the customer's words, e.g. "running shoes") against each order's `items`. If exactly one matches, use it and tell the customer which order you found. Then get its shipments (`get_shipments`), or use a tracking number the customer gave (`track_package`).
+ 2. No shipments means the order hasn't shipped. Give its status per SOP-200 (use `get_order`) and say tracking appears once it ships (SOP-300 §4.3).
+ 3. Report carrier, tracking number, latest scan (place and time) and estimated delivery (SOP-300 §3.1). Include the carrier link as a plain URL (§3.2).
+ 4. EXCEPTION: explain the scan and the updated date. Never promise an earlier date (§3.3).
+@@ -37,3 +38,5 @@
+ | Doc | Version | Sections |
+ |---|---|---|
+ | SOP-300 | 2.7 | 4.1-4.5, 3, 5 |
++| SOP-200 | 3.6 | 4.1 |
++| GUIDE-500 | 1.7 | 4 |
+--- before/stages/40-cancel-check/CONTEXT.md
++++ after/stages/40-cancel-check/CONTEXT.md
+@@ -4,7 +4,7 @@
+ | Layer | File/Location | Section/Scope | Why |
+ |---|---|---|---|
+ | L3 | sources/SOP-400.md | §3, §4.1-4.4, §5.1-5.4 | eligibility, rules, procedure |
+-| L3 | sources/SOP-200.md | §4.1 | identifying the order |
++| L3 | sources/SOP-200.md | §3.3, §4.1 | identifying the order by number or by product |
+ | L4 | runs/{run}/00-intake/output.json | all | which order |
+ 
+ ## Allowed tools
+@@ -17,7 +17,7 @@
+ (none)
+ 
+ ## Process
+-1. Identify the order (SOP-200 §4.1).
++1. Identify the order per SOP-200 §4.1: use `order_id` from intake's output; if it's null, call `list_orders` and match intake's `order_hint` (the customer's words, e.g. "running shoes") against each order's `items`. If exactly one matches, use it and tell the customer which order you found.
+ 2. `get_eligibility` (SOP-400 §4.1). Don't rely on an earlier status.
+ 3. Not cancellable: explain why using the SOP-400 §3 table, offer the alternative from the table, and return to `00-intake`.
+ 4. Cancellable: ask why they're cancelling, in natural words, then map the answer to a reason code from `list_cancel_reasons` (§4.2). Don't show codes to the customer.
+@@ -39,3 +39,4 @@
+ | Doc | Version | Sections |
+ |---|---|---|
+ | SOP-400 | 5.0 | 5.1-5.3, 3, 4.1-4.4 |
++| SOP-200 | 3.6 | 4.1 |
+--- before/stages/50-shipto-capture/CONTEXT.md
++++ after/stages/50-shipto-capture/CONTEXT.md
+@@ -5,6 +5,7 @@
+ |---|---|---|---|
+ | L3 | sources/SOP-410.md | §3, §4.1-4.3, §5.1-5.4 | eligibility, rules, capture steps |
+ | L3 | sources/SOP-110.md | §3, §4, §5 | validation outcomes |
++| L3 | sources/SOP-200.md | §3.3, §4.1 | identifying the order by number or by product |
+ | L3 | shared/api/address.md | validate_address | validation response |
+ | L4 | runs/{run}/00-intake/output.json | all | which order |
+ | L4 | runs/{run}/30-address-capture/output.json | address | a just-saved new address, if the customer came from 31-address-save |
+@@ -20,7 +21,7 @@
+ (none)
+ 
+ ## Process
+-1. Identify the order and `get_eligibility` (SOP-410 §4.1). If the ship-to can't be changed, explain why (SOP-410 §3), mention that shipped orders can't be redirected (SOP-300 §3.6), and return to `00-intake`.
++1. Identify the order per SOP-200 §4.1: use `order_id` from intake's output; if it's null, call `list_orders` and match intake's `order_hint` (the customer's words, e.g. "running shoes") against each order's `items`. If exactly one matches, use it and tell the customer which order you found. Then `get_eligibility` (SOP-410 §4.1). If the ship-to can't be changed, explain why (SOP-410 §3), mention that shipped orders can't be redirected (SOP-300 §3.6), and return to `00-intake`.
+ 2. Ask where it should go. A saved address (`list_saved_addresses`) or the address just captured in stage 30 can be used.
+ 3. Validate it, even if it's saved (§5.3). Handle results per SOP-110 §5. It must end up VALID.
+ 4. Reject PO Boxes for orders (§4.2, SOP-110 §4.4) and ask for a street address.
+@@ -40,3 +41,4 @@
+ |---|---|---|
+ | SOP-410 | 3.3 | 5.1-5.4, 3, 4.1-4.3 |
+ | SOP-110 | 2.1 | 5.1-5.5 |
++| SOP-200 | 3.6 | 4.1 |
+--- before/stages/60-qty-select/CONTEXT.md
++++ after/stages/60-qty-select/CONTEXT.md
+@@ -4,6 +4,7 @@
+ | Layer | File/Location | Section/Scope | Why |
+ |---|---|---|---|
+ | L3 | sources/SOP-410.md | §2, §3, §4.1, §4.4, §6.1-6.2 | scope, eligibility, quantity rules |
++| L3 | sources/SOP-200.md | §3.3, §4.1 | identifying the order by number or by product |
+ | L4 | runs/{run}/00-intake/output.json | all | which order |
+ 
+ ## Allowed tools
+@@ -15,7 +16,7 @@
+ (none)
+ 
+ ## Process
+-1. Identify the order, then `get_eligibility`. Item changes require PLACED (SOP-410 §3). If not allowed, explain and return to `00-intake`. If it's PROCESSING, mention that cancelling is still possible.
++1. Identify the order per SOP-200 §4.1: use `order_id` from intake's output; if it's null, call `list_orders` and match intake's `order_hint` (the customer's words, e.g. "running shoes") against each order's `items`. If exactly one matches, use it and tell the customer which order you found. Then `get_eligibility`. Item changes require PLACED (SOP-410 §3). If not allowed, explain and return to `00-intake`. If it's PROCESSING, mention that cancelling is still possible.
+ 2. `get_order`. Confirm which item, by name, and the new quantity. Quantities run 1 to 5, and 0 removes the item (§4.4).
+ 3. If they want to remove the only item, explain that the order would need to be cancelled instead, and offer `40-cancel-check`.
+ 4. Swaps (size or color) aren't supported (§2). Offer to cancel and reorder.
+@@ -35,3 +36,4 @@
+ | Doc | Version | Sections |
+ |---|---|---|
+ | SOP-410 | 3.3 | 6.1-6.2, 2, 3, 4.4 |
++| SOP-200 | 3.6 | 4.1 |
+--- before/CONTEXT.md
++++ after/CONTEXT.md
+@@ -1,6 +1,6 @@
+ # Layer 1: Routing (read on entry)
+ 
+-Every conversation starts in `00-intake`. Intake works out what the customer wants and routes to the pipeline below. After a pipeline finishes, control returns to `00-intake`, which handles the next request in the queue or asks if there's anything else.
++Every conversation starts in `00-intake`. Intake is a **router only**: it has no data tools, works out what the customer wants, and routes to the pipeline below, passing any order number (`order_id`) and the customer's description of the order (`order_hint`). After a pipeline finishes, control returns to `00-intake`, which handles the next request in the queue or asks if there's anything else.
+ 
+ | Customer intent | Pipeline (stages in order) | SOPs |
+ |---|---|---|

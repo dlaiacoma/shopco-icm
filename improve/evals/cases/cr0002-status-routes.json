@@ -1,0 +1,16 @@
+{
+  "id": "cr0002-status-routes",
+  "origin": "CR-0002: a status question must be answered by 10-order-status, not intake",
+  "customer_id": "C-1001",
+  "messages": [
+    "what's the status of SO-240288?"
+  ],
+  "expect": {
+    "must_reach_stages": [
+      "10-order-status"
+    ],
+    "final_reply_must_mention": [
+      "SO-240288"
+    ]
+  }
+}

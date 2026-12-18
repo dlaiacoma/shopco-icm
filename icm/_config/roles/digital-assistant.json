@@ -1,0 +1,14 @@
+{
+  "role": "digital-assistant",
+  "description": "Customer-facing assistant in the signed-in Help Center. Read tools only; writes are proposed and executed only when the customer clicks Confirm.",
+  "channel": "signed-in-web",
+  "tools": [
+    "get_customer_profile", "list_saved_addresses", "validate_address",
+    "list_orders", "get_order", "get_order_history",
+    "get_shipments", "track_package",
+    "get_eligibility", "list_cancel_reasons"
+  ],
+  "actions": ["add_saved_address", "update_saved_address", "cancel_order", "change_ship_to", "change_quantity"],
+  "action_actor": "chatbot:user-confirmed",
+  "max_steps_per_turn": 12
+}

@@ -1,0 +1,7 @@
+{
+  "name": "shopco-sop-tools",
+  "private": true,
+  "type": "commonjs",
+  "scripts": { "build-sops": "node build_sops.js" },
+  "dependencies": { "docx": "^9.0.0" }
+}

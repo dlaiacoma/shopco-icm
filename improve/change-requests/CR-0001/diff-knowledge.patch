@@ -1,0 +1,77 @@
+--- before/GUIDE-500.md
++++ after/GUIDE-500.md
+@@ -1,11 +1,11 @@
+ ---
+ doc_id: GUIDE-500
+ title: Order Lifecycle and Status Reference
+-version: "1.6"
++version: "1.7"
+ effective: 2026-11-01
+ owner: Customer Care Operations
+ source_file: sops/GUIDE-500 Order Lifecycle and Status Reference.docx
+-source_sha256: f6414289eb35
++source_sha256: 6a1e993b89c8
+ ingested: 2026-12-17
+ generated: true  # do not edit. Change the Word SOP and re-run ingest
+ ---
+@@ -20,6 +20,9 @@
+ 
+ PLACED → PROCESSING → PACKED → SHIPPED → OUT_FOR_DELIVERY → DELIVERED. An order can move to CANCELLED from PLACED or PROCESSING.
+ 
++2.1 An open order is any order that is not DELIVERED or CANCELLED: PLACED, PROCESSING, PACKED, SHIPPED and OUT_FOR_DELIVERY. Customers may call these active, current, pending, in-progress or "on the way" orders. An order that is out for delivery is open.
++2.2 A closed order is DELIVERED or CANCELLED. Only mention closed orders when the customer asks about past or all orders.
++
+ ## 3. Status reference
+ 
+ | Status | Say to the customer | Typical duration | Customer can still |
+@@ -53,5 +56,6 @@
+ 
+ | Version | Date | Change |
+ |---|---|---|
++| 1.7 | 2026-12-17 | CR-0001: defined open and closed orders (§2.1, §2.2) |
+ | 1.6 | 2026-11-01 | Annual review; endpoints updated to current service APIs |
+ | 1.0 | 2022-02-15 | Initial release |
+--- before/SOP-200.md
++++ after/SOP-200.md
+@@ -1,11 +1,11 @@
+ ---
+ doc_id: SOP-200
+ title: Order Status Inquiry
+-version: "3.4"
++version: "3.5"
+ effective: 2026-11-01
+ owner: Customer Care Operations
+ source_file: sops/SOP-200 Order Status Inquiry.docx
+-source_sha256: 4d26457c1c0c
++source_sha256: 528c15e20d18
+ ingested: 2026-12-17
+ generated: true  # do not edit. Change the Word SOP and re-run ingest
+ ---
+@@ -27,10 +27,11 @@
+ 3.3 If the customer does not know the order number, list their recent orders (newest first) with date, item count and total, and let them choose.
+ 3.4 If the order is SHIPPED or OUT_FOR_DELIVERY, offer tracking details (SOP-300).
+ 3.5 If the order is PLACED or PROCESSING, tell the customer it can still be changed or cancelled (SOP-400, SOP-410).
++3.6 When the customer asks about their open, active, current or pending orders (or orders that haven't arrived), list EVERY open order as defined in GUIDE-500 §2.1, newest first, each with its status in customer language. Do not limit the list to orders that can still be changed. Retrieve them with the open-orders lookup in §4.1, never with a single-status filter.
+ 
+ ## 4. Procedure
+ 
+-4.1 Identify the order: by order number (format SO-123456), or from the customer's order list (GET /customers/{customerId}/orders).
++4.1 Identify the order: by order number (format SO-123456), or from the customer's order list (GET /customers/{customerId}/orders). For open orders use GET /customers/{customerId}/orders?open=true.
+ 4.2 Retrieve the order: GET /orders/{orderId}.
+ 4.3 Give the status in plain language, when it last changed, and what happens next (GUIDE-500 §3).
+ 4.4 If asked when something happened, use the status history: GET /orders/{orderId}/history.
+@@ -41,6 +42,7 @@
+ | Task | Service | Endpoint |
+ |---|---|---|
+ | List customer orders | Order Status Service | GET /customers/{customerId}/orders |
++| List open orders | Order Status Service | GET /customers/{customerId}/orders?open=true |
+ | Order detail | Order Status Service | GET /orders/{orderId} |
+ | Status history | Order Status Service | GET /orders/{orderId}/history |
+ 
+@@ -48,5 +50,6 @@
+ 
+ | Version | Date | Change |
+ |---|---|---|
++| 3.5 | 2026-12-17 | CR-0001: added §3.6 (listing open/active orders) and the open-orders lookup in §4.1 |
+ | 3.4 | 2026-11-01 | Annual review; endpoints updated to current service APIs |
+ | 1.0 | 2022-02-15 | Initial release |

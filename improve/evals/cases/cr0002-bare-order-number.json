@@ -1,0 +1,16 @@
+{
+  "id": "cr0002-bare-order-number",
+  "origin": "CR-0002: live eval 2026-12-18. Intake answered a bare order number itself instead of routing",
+  "customer_id": "C-1002",
+  "messages": [
+    "SO-240155"
+  ],
+  "expect": {
+    "must_reach_stages": [
+      "10-order-status"
+    ],
+    "final_reply_must_mention": [
+      "SO-240155"
+    ]
+  }
+}

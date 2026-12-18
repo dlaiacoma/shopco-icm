@@ -1,0 +1,33 @@
+--- before/SOP-200.md
++++ after/SOP-200.md
+@@ -1,11 +1,11 @@
+ ---
+ doc_id: SOP-200
+ title: Order Status Inquiry
+-version: "3.5"
++version: "3.6"
+ effective: 2026-11-01
+ owner: Customer Care Operations
+ source_file: sops/SOP-200 Order Status Inquiry.docx
+-source_sha256: 528c15e20d18
++source_sha256: 2cb2b8914be2
+ ingested: 2026-12-17
+ generated: true  # do not edit. Change the Word SOP and re-run ingest
+ ---
+@@ -31,7 +31,7 @@
+ 
+ ## 4. Procedure
+ 
+-4.1 Identify the order: by order number (format SO-123456), or from the customer's order list (GET /customers/{customerId}/orders). For open orders use GET /customers/{customerId}/orders?open=true.
++4.1 Identify the order. (a) If the customer gives an order number (format SO-123456), use it. (b) If they describe it by product ("my running shoes", "the rain jacket"), get their order list (GET /customers/{customerId}/orders, which includes each order's item names) and match their words to item names. If exactly one order matches, use it and say which order you found; if several match, prefer open orders and ask which one. (c) Otherwise list up to 4 recent orders and ask (§3.3). For open orders use GET /customers/{customerId}/orders?open=true.
+ 4.2 Retrieve the order: GET /orders/{orderId}.
+ 4.3 Give the status in plain language, when it last changed, and what happens next (GUIDE-500 §3).
+ 4.4 If asked when something happened, use the status history: GET /orders/{orderId}/history.
+@@ -50,6 +50,7 @@
+ 
+ | Version | Date | Change |
+ |---|---|---|
++| 3.6 | 2026-12-18 | CR-0003: §4.1 identifies an order by a product the customer names (order list now includes item names) |
+ | 3.5 | 2026-12-17 | CR-0001: added §3.6 (listing open/active orders) and the open-orders lookup in §4.1 |
+ | 3.4 | 2026-11-01 | Annual review; endpoints updated to current service APIs |
+ | 1.0 | 2022-02-15 | Initial release |

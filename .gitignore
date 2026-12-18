@@ -1,0 +1,7 @@
+node_modules/
+dist/
+data/shop.db
+icm/runs/
+__pycache__/
+.env
+improve/triage-report.md
