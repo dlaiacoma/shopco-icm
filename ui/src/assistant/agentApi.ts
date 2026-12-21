@@ -17,7 +17,7 @@ async function req<T>(base: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(`${base}${path}`, body === undefined ? undefined : {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error ?? `Agent error ${res.status}`);
+  if (!res.ok) throw new Error(data.error ?? data.detail ?? `Agent error ${res.status}`);
   return data as T;
 }
 

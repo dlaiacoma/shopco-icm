@@ -79,7 +79,13 @@ def main(argv=None) -> int:
             from langchain_ollama import OllamaEmbeddings
             emb = OllamaEmbeddings(model=config.EMBED_MODEL, base_url=config.OLLAMA_URL)
             store = Chroma(collection_name=config.COLLECTION, embedding_function=emb,
-                           persist_directory=str(config.CHROMA_DIR))
+                           persist_directory=str(config.CHROMA_DIR), collection_metadata=config.COLLECTION_METADATA)
+            space = (store._collection.metadata or {}).get("hnsw:space", "l2")
+            if space != config.COLLECTION_METADATA["hnsw:space"]:  # distance metric can't change in place: rebuild
+                print(f"vectors  collection uses '{space}' distance; rebuilding with cosine")
+                store.delete_collection()
+                store = Chroma(collection_name=config.COLLECTION, embedding_function=emb,
+                               persist_directory=str(config.CHROMA_DIR), collection_metadata=config.COLLECTION_METADATA)
             all_ids = store.get(include=[])["ids"]
             keep = {r["metadata"]["id"] for r in rows}
             if drop := [i for i in all_ids if i not in keep]:

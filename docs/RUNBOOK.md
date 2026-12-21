@@ -168,6 +168,18 @@ npm run dev
 | Any | "What's the status of SO-240301?" (another customer's order) | Ownership guard: "not found on your account" |
 | Any | "Can I get a refund?" | Out-of-scope referral to Customer Care |
 
+### ⇄ Compare (both assistants at once)
+
+Needs both agents running (`start-all.ps1` starts them). Type one question, and the ICM agent and the LangGraph RAG agent answer it **at the same time**, side by side. Each answer shows:
+- time to answer;
+- the path taken (ICM stages, or supervisor → agent);
+- model calls, input tokens and context tokens;
+- tool calls and any runtime guards that fired.
+
+An agreement bar under each question compares the facts: which order numbers each answer names and which action each proposed. Both systems write to the **same demo data**, so when both propose a change, confirm it in one column only.
+
+Good questions to compare: "What active orders do I have?" (CR-0001), "Where are my running shoes?" (retrieval miss), "Please cancel SO-240270" as Priya (Gold, CR-0006) vs "Please cancel SO-240298" as Tom (Standard).
+
 ### The ICM inspector (right-hand panel)
 
 - **Pipeline:** the current stage is highlighted and completed stages are green. Click one to read its contract.

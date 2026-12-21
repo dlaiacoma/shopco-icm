@@ -1,0 +1,2 @@
+triage  1 run(s), 1 finding(s)  ->  improve/triage-report.md
+  ! [route_fallback] live-run-2026-12-21-C-1001-319318 supervisor: RAG supervisor output unusable (router_mode=tools), customer: "hi", raw: "". Sent to order_status_agent

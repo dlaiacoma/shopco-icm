@@ -5,7 +5,7 @@ from langchain_core.messages import AIMessage, SystemMessage, ToolMessage
 
 from rag.retrieval import HybridRetriever
 from rag.session import Session
-from rag.testing import ScriptedChatModel, call
+from rag.testing import ScriptedChatModel, call, route
 
 cust = httpx.get("http://localhost:8001/customers/C-1001").json()
 seen = {}
@@ -16,7 +16,7 @@ def sys_text(msgs):
 
 
 steps = [
-    lambda m: call("route", {"next": "order_changes_agent"}),
+    lambda m: route("order_changes_agent"),
     lambda m: (seen.__setitem__("prompt", sys_text(m)), call("list_orders", {"open": True}))[1],
     lambda m: (seen.__setitem__("orders", m[-1].content), call("get_eligibility", {"order_id": "SO-240288"}))[1],
     lambda m: call("cancel_order", {"order_id": "SO-240288", "reason": "NO_LONGER_NEEDED",
@@ -46,11 +46,39 @@ print("ok  confirm → write executed by", hist[-1]["actor"], "→", r2["replies
 
 # ownership guard
 s2 = Session(cust, model=ScriptedChatModel(steps=[
-    lambda m: call("route", {"next": "order_status_agent"}),
+    lambda m: route("order_status_agent"),
     lambda m: call("get_order", {"order_id": "SO-240301"}),
     lambda m: (seen.__setitem__("own", m[-1].content), AIMessage("I can't find that order on your account."))[1],
 ]), retriever=HybridRetriever(mode="bm25"))
 s2.turn("status of SO-240301?")
 assert "not found on this customer's account" in seen["own"]
 print("ok  ownership guard: another customer's order is refused")
+
+# CR-0007: a greeting is answered by the supervisor itself (structured router, next=respond)
+s3 = Session(cust, model=ScriptedChatModel(steps=[lambda m: route("respond", "Hi Maria! How can I help?")]),
+             retriever=HybridRetriever(mode="bm25"))
+r3 = s3.turn("hi")
+assert r3["replies"] == ["Hi Maria! How can I help?"] and r3["stage"] == "supervisor", r3
+assert not any(e["type"] == "retrieval" for e in s3.trace), "no retrieval or specialist call for a greeting"
+print("ok  CR-0007: greeting answered by the supervisor (structured output), no retrieval")
+
+# CR-0007: unusable router output still falls back, and the fallback is logged for triage
+s4 = Session(cust, model=ScriptedChatModel(steps=[
+    lambda m: AIMessage('route(next="respond")'),                       # not valid JSON for the schema
+    lambda m: AIMessage("Hello Maria! How can I help you today?"),
+]), retriever=HybridRetriever(mode="bm25"))
+s4.turn("hi")
+fb = [e for e in s4.trace if e["type"] == "route_fallback"]
+assert fb and fb[0]["router_mode"] == "structured", s4.trace
+print("ok  CR-0007: unusable router output → route_fallback logged (router_mode=structured)")
+
+# Claude path: tool-calling router still works
+from rag.graph import build_graph  # noqa: E402
+from rag.tools import build_tools  # noqa: E402
+s5 = Session(cust, model=ScriptedChatModel(steps=[lambda m: call("route", {"next": "respond", "reply": "Hi!"})]),
+             retriever=HybridRetriever(mode="bm25"))
+s5.graph = build_graph(ScriptedChatModel(steps=[lambda m: call("route", {"next": "respond", "reply": "Hi!"})]),
+                       build_tools(cust["id"], s5.log), cust, s5.log, HybridRetriever(mode="bm25"), router_mode="tools")
+assert s5.turn("hi")["replies"] == ["Hi!"]
+print("ok  router_mode=tools (Claude) still routes via the route tool")
 print("RAG GRAPH TEST PASSED")

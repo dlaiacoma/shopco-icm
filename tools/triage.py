@@ -11,6 +11,7 @@ Detectors (deterministic, cheap, run on every conversation):
   proposal_rejected     the model proposed an action with bad params / wrong account
   answered_in_intake    intake (a router) answered an order question itself instead of routing
   answered_without_lookup  a stage with Required lookups replied without any successful lookup that turn
+  route_fallback        RAG: the supervisor's routing output was unusable, so the message went to a default agent
   guard_corrected       a runtime guard (CR-0004/0005) caught and corrected the model: router_violation,
                         ask_rejected, grounding_violation. A rising rate means the model relies on the guards
 Each finding gets a suggested root-cause bucket (see SELF-IMPROVEMENT.md) to speed up diagnosis.
@@ -101,6 +102,11 @@ def scan_run(run: Path) -> list[dict]:
             if e["type"] == "tool_denied":
                 findings.append({"detector": "tool_denied", "stage": e.get("stage"),
                                  "detail": f'{e.get("name")} not allowed in this stage', "bucket": "contract gap or routing"})
+            if e["type"] == "route_fallback":
+                findings.append({"detector": "route_fallback", "stage": "supervisor",
+                                 "detail": f'RAG supervisor output unusable (router_mode={e.get("router_mode", "tools")}), '
+                                           f'customer: "{user[:60]}", raw: "{str(e.get("text", ""))[:80]}". Sent to order_status_agent',
+                                 "bucket": "model limitation (router)"})
             if e["type"] in ("router_violation", "ask_rejected", "grounding_violation"):
                 findings.append({"detector": "guard_corrected", "stage": e.get("stage"),
                                  "detail": f'{e["type"]} (customer: "{user[:60]}"): model tried "{str(e.get("text", ""))[:90]}"',

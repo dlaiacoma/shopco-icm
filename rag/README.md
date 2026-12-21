@@ -6,7 +6,7 @@ orchestration differ.
 
 ```mermaid
 flowchart LR
-  Q["Customer message"] --> SUP["supervisor<br/>(route tool)"]
+  Q["Customer message"] --> SUP["supervisor<br/>(RouteDecision, JSON schema)"]
   SUP --> OS["order_status_agent"]
   SUP --> TR["tracking_agent"]
   SUP --> OC["order_changes_agent"]
@@ -22,10 +22,10 @@ flowchart LR
 
 | Piece | File | Stack |
 |---|---|---|
-| Ingestion | `ingest.py` | Word SOPs → `RecursiveCharacterTextSplitter` (900/150) with contextual headers → Chroma + `chunks.jsonl`. `--mode upsert` (default) or `append` |
+| Ingestion | `ingest.py` | Word SOPs → `RecursiveCharacterTextSplitter` (900/150) with contextual headers → Chroma (cosine) + `chunks.jsonl`. `--mode upsert` (default) or `append` |
 | Retrieval | `retrieval.py` | `BaseRetriever`: BM25 (`rank_bm25`) + Chroma vectors, RRF fusion. `RAG_RETRIEVER=hybrid\|bm25\|vector`, `RAG_TOP_K` (default 6) |
 | Tools | `tools.py` | `StructuredTool`s generated from `icm/shared/api/tools.json`. `customer_id` injected, ownership-checked. Writes call `interrupt()` |
-| Agents | `graph.py` | LangGraph `StateGraph`: supervisor + 4 `langchain.agents.create_agent` specialists, shared `InMemorySaver` thread memory |
+| Agents | `graph.py` | LangGraph `StateGraph`: supervisor (structured `RouteDecision`, JSON-schema constrained with Ollama; `RAG_ROUTER=structured\|tools`) + 4 `langchain.agents.create_agent` specialists, shared `InMemorySaver` thread memory |
 | Session + trace | `session.py` | `trace.jsonl` in the same format as ICM, so `tools/triage.py` and the eval harness work unchanged |
 | API | `server.py` | FastAPI on :8788 (`/rag/...`), same shape as the ICM agent's API |
 | Tests | `tests/test_graph.py` | Scripted model (`testing.py`) through route → retrieve → tools → interrupt → confirm → write |

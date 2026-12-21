@@ -11,6 +11,7 @@ A mock e-commerce customer-care platform, built to show how real SOPs and real A
 | 4 | The ICM chatbot. Knowledge compiled from the SOPs, tools compiled from the APIs | `icm/`, `agent/`, `ui/src/assistant/` |
 | 5 | A self-improvement loop: feedback → detection → diagnosis → SOP increment → evals | `improve/`, `tools/triage.py` |
 | 6 | A **LangGraph multi-agent RAG** comparison system on the same platform, plus a benchmark harness | `rag/`, `agent/test/eval.ts --system rag` |
+| 7 | **⇄ Compare** tab: one question goes to both assistants at once, with side-by-side answers, paths, tokens and an agreement check | `ui/src/compare/` |
 
 > ### ⭐ Case study: [how the bot improved itself (three rounds, five change requests)](SELF-IMPROVEMENT.md)
 > **Round 1:** *"what active orders do I have?"* left out an order on the delivery truck. Follow it through detection,

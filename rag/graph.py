@@ -3,9 +3,10 @@ Each specialist is a LangChain `create_agent` ReAct agent. A middleware retrieve
 current question and injects them into its system prompt (classic RAG). All agents share one conversation
 memory (LangGraph checkpointer, thread per session).
 
-    START -> supervisor --(route tool)--> order_status_agent | tracking_agent | order_changes_agent | account_agent -> END
+    START -> supervisor --(RouteDecision)--> order_status_agent | tracking_agent | order_changes_agent | account_agent -> END
                         \\--(respond)--> END   (greetings, out-of-scope)
 """
+import os
 from datetime import date
 from typing import Any, Callable, Literal
 
@@ -16,6 +17,7 @@ from langchain_core.tools import StructuredTool
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.types import Command
+from pydantic import BaseModel, Field
 
 from rag.retrieval import HybridRetriever
 
@@ -44,13 +46,27 @@ BASE_RULES = """Rules (apply always):
 5. Plain, warm, brief replies (2 to 5 sentences unless listing items). Plain text, no Markdown.
 6. Out of scope (returns, refunds, damaged items, payment, product questions): refer them to Customer Care at 1-800-555-0199 or Help Center → Contact us."""
 
-SUPERVISOR_PROMPT = """You are the ShopCo customer-service supervisor. Route each customer message to ONE specialist by calling the `route` tool:
+SUPERVISOR_PROMPT = """You are the ShopCo customer-service supervisor. Route each customer message to ONE specialist (field `next`):
 - order_status_agent: status of an order, what's in it, which orders are open/active/pending
 - tracking_agent: where is my order/package/item, tracking, late or missing deliveries
 - order_changes_agent: cancel an order, change an order's ship-to address or quantities
 - account_agent: add or change saved addresses (moved, new address)
 - respond: ONLY for greetings with no request, or out-of-scope requests (then include `reply`; refer out-of-scope to Customer Care at 1-800-555-0199)
 Customer: {name} ({cid})."""
+
+class RouteDecision(BaseModel):
+    """The supervisor's routing decision (CR-0007: produced as schema-constrained JSON, not a tool call)."""
+    next: Route = Field(description="The specialist for the customer's latest message, or respond.")
+    reply: str | None = Field(default=None, description="Only when next=respond: the reply to the customer.")
+
+
+# CR-0007: how the supervisor produces its decision.
+#   structured: with_structured_output(json_schema). With Ollama this is constrained decoding: the model can
+#               only emit a valid RouteDecision. Default for local models.
+#   tools:      bind_tools([route]) + read the tool call. Default for Claude (reliable tool calling).
+ROUTER_MODE = os.environ.get("RAG_ROUTER") or ("tools" if os.environ.get("LLM_PROVIDER") == "anthropic"
+                                               or (not os.environ.get("LLM_PROVIDER") and os.environ.get("ANTHROPIC_API_KEY"))
+                                               else "structured")
 
 ROUTE_TOOL = {
     "type": "function",
@@ -70,7 +86,8 @@ def _text(m: BaseMessage) -> str:
 
 
 def build_graph(model, tools: dict[str, StructuredTool], customer: dict, log: Callable[..., None],
-                retriever: HybridRetriever | None = None):
+                retriever: HybridRetriever | None = None, router_mode: str | None = None):
+    router_mode = router_mode or ROUTER_MODE
     retriever = retriever or HybridRetriever()
     cache: dict[str, list] = {}
 
@@ -98,21 +115,33 @@ def build_graph(model, tools: dict[str, StructuredTool], customer: dict, log: Ca
         return create_agent(model, [tools[t] for t in spec["tools"]], middleware=[rag_prompt], name=name)
 
     workers = {name: make_agent(name, spec) for name, spec in AGENTS.items()}
-    router = model.bind_tools([ROUTE_TOOL])
+    if router_mode == "structured":
+        router = model.with_structured_output(RouteDecision, method="json_schema", include_raw=True)
+    else:
+        router = model.bind_tools([ROUTE_TOOL])
+
+    def decide(msgs) -> tuple[str | None, str | None, str]:
+        """Returns (next, reply, raw_text). next is None when the model's output can't be used."""
+        if router_mode == "structured":
+            out = router.invoke(msgs)
+            d: RouteDecision | None = out.get("parsed")
+            raw = _text(out["raw"]) if out.get("raw") is not None else ""
+            return (d.next, d.reply, raw) if d else (None, None, raw or str(out.get("parsing_error") or ""))
+        msg: AIMessage = router.invoke(msgs)
+        call = next((c for c in (msg.tool_calls or []) if c["name"] == "route"), None)
+        args = (call or {}).get("args", {})
+        return args.get("next"), args.get("reply"), _text(msg)
 
     def supervisor(state: MessagesState) -> Command[Route]:
         sys = SystemMessage(SUPERVISOR_PROMPT.format(name=f"{customer['first_name']} {customer['last_name']}",
                                                      cid=customer["id"]))
-        msg: AIMessage = router.invoke([sys, *state["messages"]])
-        call = next((c for c in (msg.tool_calls or []) if c["name"] == "route"), None)
-        nxt = (call or {}).get("args", {}).get("next")
+        nxt, reply, raw = decide([sys, *state["messages"]])
         if nxt not in AGENTS and nxt != "respond":
-            nxt = "order_status_agent"  # model didn't call the tool: fall back to the most common intent
-            log("route_fallback", text=_text(msg)[:200])
-        log("route", to=nxt)
+            nxt = "order_status_agent"  # unusable router output: fall back to the most common intent
+            log("route_fallback", text=raw[:200], router_mode=router_mode)
+        log("route", to=nxt, router_mode=router_mode)
         if nxt == "respond":
-            reply = (call or {}).get("args", {}).get("reply") or _text(msg) or "How can I help you today?"
-            return Command(goto=END, update={"messages": [AIMessage(reply, name="supervisor")]})
+            return Command(goto=END, update={"messages": [AIMessage(reply or raw or "How can I help you today?", name="supervisor")]})
         return Command(goto=nxt)
 
     g = StateGraph(MessagesState)

@@ -11,9 +11,10 @@ driven by user feedback.
 | Orchestration | 12 numbered stages, each with a contract (mode, tools, required lookups, exits) | A supervisor routes every message to one of 4 specialists; shared thread memory |
 | Knowledge | SOP **sections declared per stage** (`SOP-400 §3, §4.6`) | SOP **chunks retrieved per question** (top-k=6, reciprocal rank fusion) |
 | Writes | `propose_action` → Confirm card → executor | Write tool → LangGraph `interrupt()` → Confirm card → resume |
-| Process guarantees | Runtime guards (router mode, grounding, single-turn stages) | None beyond the prompts |
+| Process guarantees | Runtime guards (router mode, grounding, single-turn stages) | Constrained routing output (CR-0007). Otherwise the prompts |
 | Tooling | `sop_to_icm.py check` (coverage, drift, unloaded rules) | `rag.eval_retrieval` (recall@k, stale exposure) |
 | UI | ✦ Assistant (ICM) tab | ✦ Assistant (RAG) tab |
+| Side by side | **⇄ Compare** tab: one question, both systems at once, with an agreement check | |
 
 Architecture diagrams: [AGENTIC-VS-RAG.md](AGENTIC-VS-RAG.md) (concepts) · [rag/README.md](../rag/README.md) (the RAG build)
 
@@ -71,6 +72,18 @@ flowchart TB
 2. **Stale knowledge is an operational risk in RAG.** It depends on ingestion discipline (upsert by document, version metadata), not on the architecture. In ICM, the compiler and drift check rule it out.
 3. **Scoped loading has its own failure mode.** ICM would also have missed §4.6: `40-cancel-check`'s declared scope didn't include it. The difference is that ICM can *detect* this statically. That's why `check` gained the "rules no stage loads" warning in this round, and it immediately found two older gaps.
 4. **Tests are knowledge too.** `regression-cancel-packed` asserted the old policy and had to move to a Standard customer. Both systems share the eval suite, so both benefit.
+
+## Round 5: the RAG system's own first improvement (CR-0007)
+
+A live RAG session showed `route_fallback`: qwen2.5:14b produced no usable `route` tool call (1 of 4 routing decisions that day). The code silently sent the message to `order_status_agent`. This is the RAG counterpart of ICM's intake problems in rounds 2-3.
+
+| | ICM's fix for its router (CR-0004) | RAG's fix for its supervisor (CR-0007) |
+|---|---|---|
+| Mechanism | Runtime guard: hold back + correct once | **Constrained decoding:** `with_structured_output(RouteDecision, method="json_schema")`, so an invalid decision can't be generated |
+| Extra cost | 1 model call when it misbehaves | None |
+| Checks the *choice* is right? | Partly (`ask_customer` backstop) | No, only that the output is valid |
+
+Both systems now report **guard corrections / router fallbacks per 100 turns** in the benchmark, so how often each model needs rescuing is measured the same way. Details: [CR-0007](../improve/change-requests/CR-0007/CHANGE-REQUEST.md).
 
 ## Reproduce and finish the benchmark (live model)
 

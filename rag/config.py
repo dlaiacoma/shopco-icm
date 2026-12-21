@@ -8,6 +8,7 @@ INDEX_DIR = Path(os.environ.get("RAG_INDEX_DIR", RAG_DIR / "index"))
 CHUNKS_FILE = INDEX_DIR / "chunks.jsonl"          # BM25 corpus + ingest manifest
 CHROMA_DIR = INDEX_DIR / "chroma"
 COLLECTION = "shopco_sops"
+COLLECTION_METADATA = {"hnsw:space": "cosine"}  # CR-0007: cosine (was Chroma's default squared L2)
 RUNS_DIR = RAG_DIR / "runs"
 SOPS_DIR = ROOT / "sops"
 TOOLS_MANIFEST = ROOT / "icm" / "shared" / "api" / "tools.json"  # same tool manifest as ICM

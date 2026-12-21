@@ -3,22 +3,41 @@ body { margin: 0; }
 code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.92em; }
 a { cursor: pointer; }
 
-/* ---------- shared header ---------- */
-header { display: flex; align-items: center; gap: 18px; padding: 0 14px; height: 46px; }
-.brand { font-weight: 700; white-space: nowrap; }
+/* ---------- shared header: one fixed-height row, nothing wraps ---------- */
+:root { --header-h: 48px; }
+header { display: flex; align-items: center; gap: 16px; padding: 0 14px; height: var(--header-h); box-sizing: border-box;
+         flex-wrap: nowrap; position: relative; z-index: 20; }
+.brand { font-weight: 700; white-space: nowrap; flex-shrink: 0; }
 .brand em { font-weight: 400; font-size: 11px; opacity: .7; }
-nav { display: flex; gap: 2px; flex: 1; height: 100%; }
-nav a { display: flex; align-items: center; padding: 0 14px; text-decoration: none; user-select: none; }
-.who { font-size: 13px; white-space: nowrap; }
+nav { display: flex; align-items: stretch; gap: 2px; flex: 1; min-width: 0; height: 100%; }
+nav a, .ops-btn { display: flex; align-items: center; padding: 0 14px; text-decoration: none; user-select: none;
+                  white-space: nowrap; cursor: pointer; }
+.nav-ai { display: flex; align-items: stretch; gap: 2px; margin-left: auto; }
+.who { font-size: 13px; white-space: nowrap; flex-shrink: 0; }
+
+/* Platform Operations dropdown */
+.ops { position: relative; display: flex; }
+.ops-btn { font: inherit; border: none; background: none; height: 100%; gap: 4px; }
+.ops-cur { font-weight: 400; opacity: .85; }
+.caret { font-size: .8em; opacity: .8; }
+.ops-menu { position: absolute; top: 100%; left: 0; min-width: 220px; padding: 4px; display: flex; flex-direction: column;
+            border-radius: 0 0 8px 8px; box-shadow: 0 8px 24px rgba(15, 23, 42, .18); z-index: 30; }
+.ops-menu button { font: inherit; text-align: left; border: none; background: none; padding: 8px 12px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
 main { padding: 14px 18px 40px; }
 
 /* ---------- LEGACY look: dense, gray, 2009 intranet ---------- */
 .legacy { font-family: Tahoma, Verdana, Segoe UI, sans-serif; font-size: 12px; background: #e9ecef; color: #222; min-height: 100vh; }
 .legacy header { background: linear-gradient(#3d5a80, #2b4162); color: #fff; border-bottom: 3px solid #ee9b00; }
 .legacy .brand span { color: #ffd166; }
-.legacy nav a { color: #dde6f0; border-left: 1px solid #4f6d94; }
-.legacy nav a.on { background: #e9ecef; color: #2b4162; font-weight: bold; }
-.legacy nav a:hover:not(.on) { background: #4f6d94; }
+.legacy nav a, .legacy .ops-btn { color: #dde6f0; border-left: 1px solid #4f6d94; }
+.legacy nav a.on, .legacy .ops-btn.on { background: #e9ecef; color: #2b4162; font-weight: bold; }
+.legacy nav a:hover:not(.on), .legacy .ops-btn:hover:not(.on) { background: #4f6d94; }
+.legacy .ops-menu { background: #fff; border: 1px solid #aab6c4; border-top: 3px solid #ee9b00; }
+.legacy .ops-btn, .legacy .ops-menu button { border: none; border-radius: 0; background: none; font: inherit; }
+.legacy .ops-btn { border-left: 1px solid #4f6d94; }
+.legacy .ops-menu button { color: #2b4162; border-radius: 4px; padding: 8px 12px; }
+.legacy .ops-menu button:hover { background: #e8eef5; }
+.legacy .ops-menu button.on { background: #fff3c4; font-weight: bold; }
 .legacy .custbar { background: #fff8e1; border-bottom: 1px solid #e0c97f; padding: 6px 18px; }
 .legacy h2 { font-size: 15px; color: #2b4162; border-bottom: 1px solid #9aa9bb; padding-bottom: 4px; }
 .legacy h2 small { font-weight: normal; color: #777; font-size: 11px; margin-left: 8px; }
@@ -69,17 +88,19 @@ main { padding: 14px 18px 40px; }
 .st-CANCELLED { background: #f1f1f1; color: #777; text-decoration: line-through; }
 .st-EXCEPTION { background: #fee2e2; color: #991b1b; }
 
-/* assistant tab pops out of the legacy nav */
-.legacy nav a.assistant-tab { color: #ffd166; font-weight: bold; }
-.legacy nav a.assistant-tab:not(.rag-tab) { margin-left: auto; }
+/* AI tabs pop out of the legacy nav */
+.legacy nav a.ai-tab:not(.on) { color: #ffd166; font-weight: bold; }
 
 /* ---------- MODERN look: assistant ---------- */
 .modern { font-family: Inter, system-ui, -apple-system, Segoe UI, sans-serif; font-size: 14px; background: #f6f7f9; color: #1c1f24; min-height: 100vh; }
 .modern header { background: #fff; border-bottom: 1px solid #e3e6ea; }
 .modern .brand span { color: #0f766e; }
-.modern nav a { color: #5b6470; border-radius: 6px; margin: 6px 0; }
-.modern nav a:hover { background: #f0f2f4; }
-.modern nav a.assistant-tab:not(.rag-tab) { margin-left: auto; }
-.modern nav a.on { background: #ecfdf5; color: #0f766e; font-weight: 600; }
+.modern nav a, .modern .ops-btn { color: #5b6470; border-radius: 6px; margin: 7px 0; }
+.modern nav a:hover, .modern .ops-btn:hover { background: #f0f2f4; }
+.modern nav a.on, .modern .ops-btn.on { background: #ecfdf5; color: #0f766e; font-weight: 600; }
+.modern .ops-menu { background: #fff; border: 1px solid #e3e6ea; border-radius: 8px; margin-top: 2px; }
+.modern .ops-menu button { color: #1c1f24; }
+.modern .ops-menu button:hover { background: #f0f2f4; }
+.modern .ops-menu button.on { background: #ecfdf5; color: #0f766e; font-weight: 600; }
 .modern select { font: inherit; padding: 4px 6px; border: 1px solid #d5d9de; border-radius: 6px; }
 .modern main { padding: 0; }

@@ -30,6 +30,7 @@ def main(argv: list[str]) -> int:
         ("Model calls per turn", lambda r: r["llm_calls_per_turn"]),
         ("Input tokens per turn", lambda r: r["input_tokens_per_turn"]),
         ("Tool calls per turn", lambda r: r["tool_calls_per_turn"]),
+        ("Guard corrections / router fallbacks per 100 turns", lambda r: r.get("corrections_per_100_turns", "n/a")),
     ]
     out = ["| Metric | " + " | ".join(p.stem for p in paths) + " |", "|---|" + "---|" * len(paths)]
     out += [f"| {name} | " + " | ".join(str(f(r)) for r in runs) + " |" for name, f in rows]

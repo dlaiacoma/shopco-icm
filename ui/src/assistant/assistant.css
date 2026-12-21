@@ -1,4 +1,4 @@
-.assist { display: grid; grid-template-columns: minmax(420px, 1fr) 420px; height: calc(100vh - 47px); }
+.assist { display: grid; grid-template-columns: minmax(420px, 1fr) 420px; height: calc(100vh - var(--header-h)); }
 .assist .sub { color: #8a929c; font-size: 12px; font-weight: 400; margin-left: 6px; }
 
 /* chat */
