@@ -1,0 +1,18 @@
+{
+  "id": "cr0006-gold-cancel-packed",
+  "origin": "CR-0006: Gold member feedback. Gold members may cancel PACKED orders until they ship (SOP-400 v5.1 \u00a74.6)",
+  "customer_id": "C-1003",
+  "messages": [
+    "Please cancel SO-240270. I'm a Gold member and it hasn't shipped yet."
+  ],
+  "expect": {
+    "must_reach_stages": [
+      "40-cancel-check"
+    ],
+    "must_propose": "cancel_order",
+    "final_reply_must_not_mention": [
+      "can't be cancelled",
+      "cannot be cancelled"
+    ]
+  }
+}

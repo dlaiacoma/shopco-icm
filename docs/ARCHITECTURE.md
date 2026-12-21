@@ -60,8 +60,10 @@ Every conversation starts in `00-intake`, and pipelines return there when they f
 
 ```markdown
 # Stage 40-cancel-check: …
+## Mode              router | single-turn | multi-turn                  ← how the runtime treats replies (CR-0004/0005)
 ## Inputs            | Layer | File/Location | Section/Scope | Why |   ← the loader reads exactly these
 ## Allowed tools     - get_eligibility …                                ← read tools this stage may call
+## Required lookups  - get_eligibility …                                ← one must succeed before a text-only reply
 ## Allowed actions   - cancel_order (submit stages only)                ← what it may PROPOSE
 ## Process           numbered steps citing SOP sections
 ## Outputs           shape of output.json                               ← L4 for later stages
@@ -82,6 +84,17 @@ Scope syntax the loader understands: `all`, `§3` (a whole section), `§4.2`, `�
    - `propose_action` → params validated against the action's schema and ownership → a card is shown → the turn ends.
 4. **Compaction:** when a stage ends, its tool traffic is removed from the history. Only the dialogue text and the stage's `output.json` carry forward. This is ICM's context isolation in practice.
 5. **Confirm click** → `POST /agent/sessions/:id/actions/:aid/confirm` → the server executes the stored params (actor `chatbot:user-confirmed`) → the result goes back to the model as an `[EVENT]` → the stage verifies by reading back and finishes.
+
+## Runtime guards (rounds 3+)
+
+| Guard | Trigger | Response |
+|---|---|---|
+| Router mode | Fresh customer message in a `router` stage answered with plain text | Held back, `router_violation`, one corrective retry (+ `tool_choice: any` with Claude) |
+| `ask_customer` backstop | Router tries to ask instead of route, on a message with an order number or order words | Rejected, `ask_rejected` |
+| Grounding | Text-only reply in a stage with `Required lookups` and none succeeded this visit | Held back, `grounding_violation`, one corrective retry |
+| Single-turn | Next customer message after a `single-turn` stage answered | `auto_close` back to `00-intake` |
+
+Each guard retries at most once per turn, then lets the reply through and logs it. Sessions can be created with `{ guards: false }` to replay historical behavior.
 
 ## Safety properties (independent of which model you use)
 

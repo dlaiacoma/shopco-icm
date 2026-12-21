@@ -96,6 +96,7 @@ ORDERS = [
     ("SO-240205", "C-1003", 5, "SHIPPED_EXCEPTION", [("MAT-SLP-R", 1), ("BTL-INS-32", 1)], "Standard"),
     ("SO-240295", "C-1004", 1, "PROCESSING", [("SCK-MER-3P", 2), ("LMP-HEAD-400", 1)], "Standard"),
     ("SO-240120", "C-1004", 8, "SHIPPED", [("PCK-DAY-22", 1)], "Standard"),
+    ("SO-240298", "C-1004", 1.2, "PACKED", [("HAT-SUN-L", 1)], "Standard"),  # CR-0006: a Standard member's PACKED order
     ("SO-240309", "C-1005", 0.3, "PLACED", [("TRL-SHOE-8W", 1)], "Standard"),
     ("SO-240066", "C-1005", 12, "DELIVERED", [("TNT-2P-GRN", 1)], "Standard"),
     ("SO-240280", "C-1006", 1.8, "PROCESSING", [("STV-CMP-01", 1), ("BTL-INS-32", 1)], "Expedited"),

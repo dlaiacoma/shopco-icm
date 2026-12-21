@@ -1,9 +1,12 @@
 # Stage 61-qty-submit: Propose the quantity change, then confirm it
 
+## Mode
+multi-turn
+
 ## Inputs
 | Layer | File/Location | Section/Scope | Why |
 |---|---|---|---|
-| L3 | sources/SOP-410.md | §4.5, §6.3-6.5 | read-back and totals |
+| L3 | sources/SOP-410.md | §4.5, §4.6, §6.3-6.5 | read-back and totals |
 | L3 | shared/api/order-mgmt.md | change_quantity | action parameters |
 | L4 | runs/{run}/60-qty-select/output.json | all | item and quantities |
 
@@ -32,4 +35,4 @@
 ## Traceability
 | Doc | Version | Sections |
 |---|---|---|
-| SOP-410 | 3.3 | 6.3-6.5, 4.5 |
+| SOP-410 | 3.3 | 6.3-6.5, 4.5, 4.6 |

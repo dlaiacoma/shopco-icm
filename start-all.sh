@@ -7,5 +7,6 @@ trap 'kill 0' EXIT
 python -m services.run_services &
 sleep 2
 (cd agent && npm start) &
+python3 -m rag.server &
 (cd ui && npm run dev) &
 wait

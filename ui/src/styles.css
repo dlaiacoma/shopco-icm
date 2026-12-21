@@ -70,7 +70,8 @@ main { padding: 14px 18px 40px; }
 .st-EXCEPTION { background: #fee2e2; color: #991b1b; }
 
 /* assistant tab pops out of the legacy nav */
-.legacy nav a.assistant-tab { margin-left: auto; color: #ffd166; font-weight: bold; }
+.legacy nav a.assistant-tab { color: #ffd166; font-weight: bold; }
+.legacy nav a.assistant-tab:not(.rag-tab) { margin-left: auto; }
 
 /* ---------- MODERN look: assistant ---------- */
 .modern { font-family: Inter, system-ui, -apple-system, Segoe UI, sans-serif; font-size: 14px; background: #f6f7f9; color: #1c1f24; min-height: 100vh; }
@@ -78,7 +79,7 @@ main { padding: 14px 18px 40px; }
 .modern .brand span { color: #0f766e; }
 .modern nav a { color: #5b6470; border-radius: 6px; margin: 6px 0; }
 .modern nav a:hover { background: #f0f2f4; }
-.modern nav a.assistant-tab { margin-left: auto; }
+.modern nav a.assistant-tab:not(.rag-tab) { margin-left: auto; }
 .modern nav a.on { background: #ecfdf5; color: #0f766e; font-weight: 600; }
 .modern select { font: inherit; padding: 4px 6px; border: 1px solid #d5d9de; border-radius: 6px; }
 .modern main { padding: 0; }

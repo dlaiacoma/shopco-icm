@@ -1,13 +1,26 @@
 # How this chatbot improves itself: a worked example
 
-> A real miss from a test session, followed all the way through to a shipped knowledge-base increment,
-> then a **second round** driven by running the new tests on the live model. Every artifact is in this repo,
-> and every step can be re-run.
+> A real miss from a test session, followed all the way through to a shipped knowledge-base increment, then
+> **two more rounds**, each driven by running the previous round's tests on the live model. Every artifact is in
+> this repo, and every step can be re-run.
 
 | Round | Change requests | Found by | Fixed in |
 |---|---|---|---|
 | [1](#round-1-cr-0001-active-orders-leaves-out-orders-on-the-truck) | [CR-0001](improve/change-requests/CR-0001/CHANGE-REQUEST.md): "active orders" leaves out the order on the truck | Customer 👎 + `omitted_open_orders` detector | Knowledge (GUIDE-500 v1.7, SOP-200 v3.5) + API (`open=true`) |
 | [2](#round-2-the-live-eval-finds-what-round-1-missed) | [CR-0002](improve/change-requests/CR-0002/CHANGE-REQUEST.md): intake answers instead of routing · [CR-0003](improve/change-requests/CR-0003/CHANGE-REQUEST.md): can't find an order by product | **Live eval of round 1** (3/5) + new `answered_in_intake` detector | Contract (least privilege) + API (`items`) + knowledge (SOP-200 v3.6) + **the compiler itself** |
+| [3](#round-3-from-instructions-to-guarantees) | [CR-0004](improve/change-requests/CR-0004/CHANGE-REQUEST.md): intake still chats; "where is my …" misrouted · [CR-0005](improve/change-requests/CR-0005/CHANGE-REQUEST.md): answered from memory | **Live eval of round 2** (5/9) | **Runtime guards** (router mode, grounding check, single-turn stages) + routing table |
+| 4 | [CR-0006](improve/change-requests/CR-0006/CHANGE-REQUEST.md): Gold members can cancel until shipped, applied to **both** the ICM agent and a LangGraph RAG agent | Customer feedback (benchmark scenario) | Knowledge (SOP-400 v5.1, GUIDE-500 v1.8) + API, then each architecture's own upgrade path. See the **[ICM vs RAG case study](docs/CASE-STUDY-ICM-vs-RAG.md)** |
+
+### Scoreboard (live model: qwen2.5:14b)
+
+| Eval run | Code | Cases | Passed | Passing cases answered by the right stage | File |
+|---|---|---|---|---|---|
+| Round 1, run A | after CR-0001 | 5 | 3 | 1 of 3 | [03-33](improve/evals/results/2026-12-18-03-33-qwen2.5_14b.md) |
+| Round 1, run B | after CR-0001 (same code) | 5 | 2 | — | [03-42](improve/evals/results/2026-12-18-03-42-qwen2.5_14b.md) (same code, different result: run-to-run variation) |
+| Round 2 | after CR-0002/0003 | 9 | 5 | **5 of 5** | [03-46](improve/evals/results/2026-12-18-03-46-qwen2.5_14b.md) |
+| Round 3 | after CR-0004/0005 | 12 | *run `npm run eval`* | | |
+
+Pass counts aren't directly comparable across rounds: each round adds stricter cases and process assertions. The column to watch is whether passes happen *for the right reason*.
 
 ---
 
@@ -262,7 +275,59 @@ check   5 problem(s)
 | Scripted flow "Where's my daypack?" → `20-tracking` finds SO-240120 via `order_hint` + item names | ✅ |
 | `check` | ✅ 0 problems |
 | Golden suite | Now **9 cases** (5 existing with stage assertions + 4 new) |
-| **Live model after round 2** | Reseed, `npm run eval`, and commit the results file next to the round-1 file |
+| **Live model after round 2** | **5/9**, and every pass was handled by the right stage. 4 failures in 3 new patterns → [Round 3](#round-3-from-instructions-to-guarantees) |
+
+---
+
+## Round 3: from instructions to guarantees
+
+Round 2's live eval ([03-46](improve/evals/results/2026-12-18-03-46-qwen2.5_14b.md)): **5/9**. Every passing case was now answered by the right stage with the right tool, which was real progress. The four failures came down to three patterns, all of the same kind: **the model skipped something the contract told it to do.**
+
+| Live trace | Pattern | CR |
+|---|---|---|
+| `USER 00-intake: SO-240155` → `REPLY 00-intake: "Could you tell me what you'd like to know…"` | Intake can't answer any more, but it still **chats** instead of routing | [CR-0004](improve/change-requests/CR-0004/CHANGE-REQUEST.md) |
+| `COMPLETE 00-intake → 10-order-status {"order_hint": "daypack"}` | "Where's my daypack?" fits both "where is my order" (status) and "where is my package" (tracking) | [CR-0004](improve/change-requests/CR-0004/CHANGE-REQUEST.md) |
+| `USER 10-order-status: what active orders do I have?` → `REPLY: "I've checked your account and your only active order is…"` with **no tool call** | Answered **from memory** of the previous question | [CR-0005](improve/change-requests/CR-0005/CHANGE-REQUEST.md) |
+
+### The change: let the runtime enforce what the contract says
+
+Two rounds of rewording contracts had hit their limit with a 14B model. Round 3 moves the most important rules **out of the prompt and into the runtime**, where they hold whatever the model does:
+
+```mermaid
+flowchart LR
+  M["Model response"] --> R{"Router stage &<br/>plain text?"}
+  R -->|yes| C1["Hold it back · router_violation<br/>'route or ask_customer'"] --> M
+  R -->|no| A{"ask_customer on an<br/>order message?"}
+  A -->|yes| C2["Reject · ask_rejected<br/>'route it'"] --> M
+  A -->|no| G{"Text reply with no<br/>required lookup this visit?"}
+  G -->|yes| C3["Hold it back · grounding_violation<br/>'look it up first'"] --> M
+  G -->|no| OK["Send to customer"]
+```
+
+| Guard | Declared in the contract as | Enforced by |
+|---|---|---|
+| **Router mode**: intake must route (`complete_stage`) or say why not (`ask_customer`). No plain-text replies | `## Mode`<br>`router` | Runtime: hold back + one corrective retry; `tool_choice: any` with Claude |
+| **Backstop**: `ask_customer` is refused for any message with an order number or order words | (built into router mode) | Deterministic regex, same rule as the triage detector |
+| **Grounding**: a factual reply needs a successful lookup in this stage visit | `## Required lookups`<br>`- list_orders`<br>`- get_order` | Runtime: hold back + one corrective retry |
+| **Single-turn stages**: after answering, the next question goes back to intake for fresh routing (and a fresh visit, so grounding applies again) | `## Mode`<br>`single-turn` | Runtime: `auto_close` |
+| **Routing**: "where is my order / package / product" → `20-tracking` | L1 routing table | Contract (knowledge) |
+
+Each guard corrects **once**, then lets the reply through and logs it, so a misbehaving model can't stall a conversation in a retry loop. Every correction is logged (`router_violation`, `ask_rejected`, `grounding_violation`, `auto_close`), and triage counts them as `guard_corrected`. A rising rate is a signal to switch models or rethink a stage.
+
+> **Lesson 4: instructions guide, checks guarantee.** If a rule can be stated in terms of the trace ("a reply needs a lookup in this visit"), enforce it in the runtime instead of repeating it in the prompt. ICM makes this practical because each stage's contract declares its mode and required lookups, and the runtime reads them.
+
+The smoke test found a flaw in the first version of router mode: when a pipeline finishes and control returns to intake mid-turn, a closing "Anything else?" is legitimate. Router enforcement now applies only to fresh customer messages.
+
+### Round 3 verification
+
+| Check | Result |
+|---|---|
+| `npm run test:guards`: the three live failure patterns, replayed with a scripted model | ✅ all corrected (running shoes → routed by product → looked up; "hi" stays in intake; follow-up re-routed and re-queried) |
+| Triage on the 9 round-2 live runs | `answered_in_intake` × 3, `answered_without_lookup` × 1 ([report](improve/change-requests/CR-0004/evidence/triage-report.md)). The misroute is caught only by the eval |
+| `sop_to_icm.py check` (now also: every stage declares a Mode; required lookups ⊆ allowed tools; routers have no data tools) | ✅ 0 problems |
+| Smoke test, CR-0001 replay (guards off, to reproduce history) | ✅ / ❌ as designed |
+| Golden suite | **12 cases** (+ `cr0004-greeting-stays-in-intake`, `cr0004-out-of-scope`, `cr0005-followup-requeries`) |
+| **Live model after round 3** | Reseed, `npm run eval`, and add the result to the scoreboard |
 
 ---
 
@@ -276,6 +341,13 @@ check   5 problem(s)
 | **Product / SOP owner** | Approves the *wording* of the knowledge change. Owns the Word SOPs |
 | **API team** | Ships tool-gap fixes (here, `open=true`) |
 | **CI** | `sop_to_icm.py check` plus `npm run eval`. Nothing merges with drift or failing cases |
+
+## The four lessons
+
+1. **Check the process, not just the output.** Cases can pass for the wrong reason (round 2).
+2. **Remove the capability instead of repeating the instruction.** A stage that can't do the wrong thing won't (round 2).
+3. **The improvement tooling is part of what improves.** The compiler had a blind spot, and fixing it found older gaps (round 2).
+4. **Instructions guide, checks guarantee.** Rules that can be stated in terms of the trace belong in the runtime (round 3).
 
 ## Why this works better in ICM than in a prompt-only or RAG bot
 

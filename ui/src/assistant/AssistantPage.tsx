@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Customer } from "../api";
-import { CtxFile, Proposal, TraceEvent, TurnResult, agent } from "./agentApi";
+import { CtxFile, Proposal, System, TraceEvent, TurnResult, agentFor } from "./agentApi";
 import "./assistant.css";
 
 type Item =
@@ -34,7 +34,8 @@ function Params({ p }: { p: Record<string, unknown> }) {
   );
 }
 
-export default function AssistantPage({ customer }: { customer: Customer }) {
+export default function AssistantPage({ customer, system = "icm" }: { customer: Customer; system?: System }) {
+  const agent = agentFor(system);
   const [sid, setSid] = useState("");
   const [run, setRun] = useState("");
   const [items, setItems] = useState<Item[]>([]);
@@ -59,9 +60,12 @@ export default function AssistantPage({ customer }: { customer: Customer }) {
       if (!h.has_key) setErr("The agent server has no ANTHROPIC_API_KEY. Set it and restart the agent.");
       const s = await agent.start(customer.id);
       setSid(s.session_id); setRun(s.run);
-    } catch (e) { setErr(`Agent server not reachable (${String(e)}). Start it with: cd agent && npm start`); }
+    } catch (e) {
+      setErr(`${system === "icm" ? "ICM agent" : "RAG agent"} not reachable (${String(e)}). Start it with: ` +
+        (system === "icm" ? "cd agent && npm start" : "python -m rag.server"));
+    }
   };
-  useEffect(() => { start(); }, [customer.id]); // eslint-disable-line
+  useEffect(() => { start(); }, [customer.id, system]); // eslint-disable-line
   useEffect(() => { bottom.current?.scrollIntoView({ behavior: "smooth" }); }, [items, busy]);
 
   const absorb = (r: TurnResult) => {
@@ -108,7 +112,7 @@ export default function AssistantPage({ customer }: { customer: Customer }) {
       <div className="chat">
         <div className="chat-head">
           <div>
-            <b>ShopCo Assistant</b>
+            <b>ShopCo Assistant</b> <span className={`sys-badge ${system}`}>{system === "icm" ? "ICM" : "LangGraph RAG"}</span>
             <span className="sub">Signed in as {customer.first_name} {customer.last_name} · {customer.id}</span>
           </div>
           <button className="ghost" onClick={start}>New conversation</button>
@@ -165,18 +169,18 @@ export default function AssistantPage({ customer }: { customer: Customer }) {
       </div>
 
       <aside className="inspector">
-        <h4>ICM inspector <span className="sub">{model}</span></h4>
+        <h4>{system === "icm" ? "ICM inspector" : "RAG inspector"} <span className="sub">{model}</span></h4>
         <section>
-          <div className="lbl">Pipeline</div>
+          <div className="lbl">{system === "icm" ? "Pipeline" : "Agents (supervisor routes each message)"}</div>
           <div className="stages">
             {stages.map((s) => (
               <button key={s} className={`stage ${s === stage ? "cur" : ""} ${completed.includes(s) ? "done" : ""}`}
-                onClick={() => open(`stages/${s}/CONTEXT.md`)} title="View stage contract">{s}</button>
+                onClick={() => system === "icm" && open(`stages/${s}/CONTEXT.md`)} title={system === "icm" ? "View stage contract" : s}>{s}</button>
             ))}
           </div>
         </section>
         <section>
-          <div className="lbl">Context loaded for <b>{stage}</b> <span className="sub">~{ctxTotal.toLocaleString()} tokens</span></div>
+          <div className="lbl">{system === "icm" ? "Context loaded for" : "Chunks retrieved for"} <b>{stage}</b> <span className="sub">~{ctxTotal.toLocaleString()} tokens</span></div>
           <table>
             <tbody>{ctx.map((f, i) => (
               <tr key={i} className={f.missing ? "missing" : ""}>
@@ -190,7 +194,7 @@ export default function AssistantPage({ customer }: { customer: Customer }) {
         </section>
         <section>
           <div className="lbl">Activity</div>
-          <ol className="trace">{trace.filter((t) => t.type !== "llm").slice(-40).map((t, i) => (
+          <ol className="trace">{trace.filter((t) => !["llm", "user", "reply", "event"].includes(t.type)).slice(-40).map((t, i) => (
             <li key={i} className={t.type}>
               {t.type === "context" && <>▶ entered <b>{String(t.stage)}</b> ({String(t.total_tokens)} tok)</>}
               {t.type === "tool" && <>{t.ok ? "✓" : "✗"} {String(t.name)} <code>{JSON.stringify(t.input)}</code> <span className="sub">{String(t.ms)}ms</span></>}
@@ -198,6 +202,11 @@ export default function AssistantPage({ customer }: { customer: Customer }) {
               {t.type === "complete_stage" && <>⇢ {String(t.from)} → <b>{String(t.to)}</b></>}
               {t.type === "proposal" && <>✋ proposed <b>{String(t.action)}</b></>}
               {t.type === "proposal_rejected" && <>✗ proposal rejected: {String(t.problem)}</>}
+              {t.type === "route" && <>⇢ supervisor → <b>{String(t.to)}</b></>}
+              {t.type === "route_fallback" && <>⚠ supervisor didn't call route (fallback)</>}
+              {t.type === "retrieval" && <>🔎 retrieved {(t.chunks as { id: string }[]).map((c) => c.id).join(", ")}</>}
+              {t.type === "action_executed" && <>✅ {String(t.action)} executed after Confirm</>}
+              {["router_violation", "grounding_violation", "ask_rejected", "auto_close"].includes(t.type) && <>🛡 {t.type}</>}
             </li>
           ))}</ol>
         </section>

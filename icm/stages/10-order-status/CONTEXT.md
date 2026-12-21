@@ -1,5 +1,10 @@
 # Stage 10-order-status: Tell the customer where their order stands
 
+## Mode
+single-turn
+
+Answers one question per visit. When the customer sends the next message, the runtime returns to `00-intake` so it's routed fresh (CR-0005).
+
 ## Inputs
 | Layer | File/Location | Section/Scope | Why |
 |---|---|---|---|
@@ -13,6 +18,11 @@
 - get_order
 - get_order_history
 
+## Required lookups
+At least one must succeed in this stage visit before any text-only reply. The runtime enforces this (CR-0005). Never answer from memory or earlier messages.
+- list_orders
+- get_order
+
 ## Allowed actions
 (none)
 
@@ -22,7 +32,7 @@
 2. Explain the status in customer language (GUIDE-500 §3), when it last changed, and what happens next. Mention the items briefly ("your rain jacket and sun hat").
 3. Use `get_order_history` only if the customer asks when something happened.
 4. Offer the next step: tracking if shipped (SOP-200 §3.4), or the option to change/cancel if PLACED or PROCESSING (SOP-200 §3.5).
-5. When the question is answered, `complete_stage`. If the customer takes up an offer, route to that pipeline. Otherwise return to `00-intake`.
+5. Each visit answers one question from fresh lookups. When it's answered, `complete_stage`. If the customer takes up an offer, route to that pipeline. Otherwise return to `00-intake`.
 
 ## Outputs
 | Artifact | Location | Format |
@@ -40,4 +50,4 @@
 | Doc | Version | Sections |
 |---|---|---|
 | SOP-200 | 3.6 | 4.1-4.5, 3 |
-| GUIDE-500 | 1.7 | 2.1-2.2, 3, 4 |
+| GUIDE-500 | 1.8 | 2.1-2.2, 3, 4 |

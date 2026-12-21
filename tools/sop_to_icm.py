@@ -265,6 +265,16 @@ def check() -> int:
                                                   or [None, ""])[1], re.M)
         acts = re.findall(r"^- `?([a-z_]+)`?", (re.search(r"## Allowed actions\n(.*?)(\n## |\Z)", text, re.S)
                                                  or [None, ""])[1], re.M)
+        mode = re.search(r"## Mode\n(router|single-turn|multi-turn)", text)
+        if not mode:
+            problems.append(f"{stage}: missing '## Mode' (router | single-turn | multi-turn)")
+        required = re.findall(r"^- `?([a-z_]+)`?", (re.search(r"## Required lookups\n(.*?)(\n## |\Z)", text, re.S)
+                                                     or [None, ""])[1], re.M)
+        for t in required:
+            if t not in tools:
+                problems.append(f"{stage}: required lookup '{t}' is not in Allowed tools, so the stage could never satisfy it")
+        if mode and mode.group(1) == "router" and tools:
+            problems.append(f"{stage}: router stages must have no data tools (CR-0002)")
         for t in tools:
             if t not in known or known[t]["kind"] != "tool":
                 problems.append(f"{stage}: allows unknown read tool '{t}'")
@@ -293,6 +303,29 @@ def check() -> int:
                 rows.append(f"- [ ] {doc} §{s}: **NOT COVERED**")
                 problems.append(f"{doc} §{s} not covered by any stage and not excluded")
         report += [f"### {doc} v{sources[doc]['version']}", *rows, ""]
+
+    # Rules no stage loads (warning): a new SOP rule only reaches the model if some stage's Inputs scope includes it.
+    loaded: dict[str, set] = {}
+    for ctx in sorted((ICM / "stages").glob("*/CONTEXT.md")):
+        inputs = re.search(r"## Inputs\n(.*?)(\n## |\Z)", ctx.read_text(), re.S)
+        for m in re.finditer(r"sources/((?:SOP|GUIDE)-\d+)\.md\s*\|\s*([^|]+)\|", inputs.group(1) if inputs else ""):
+            doc, scope = m.group(1), m.group(2).strip()
+            items = loaded.setdefault(doc, set())
+            for part in (["all"] if scope.lower() == "all" else scope.split(",")):
+                items.update(_expand(part) if part != "all" else ["*"])
+    warnings = []
+    for doc in cov["in_scope"] + [d for d in sources if d.startswith("GUIDE")]:
+        if doc not in loaded:
+            continue
+        got = loaded[doc]
+        for line in (SOURCES / f"{doc}.md").read_text().splitlines():
+            m = re.match(r"^(\d+)\.(\d+) ", line)
+            if m and "*" not in got and m.group(0).strip() not in got and m.group(1) not in got:
+                key = f"{doc} §{m.group(1)}.{m.group(2)}"
+                if key not in cov["exclusions"]:
+                    warnings.append(key)
+    report += ["## Rules no stage loads (warnings)", ""] + ([f"- {w}" for w in warnings] or ["None."]) + [""]
+    print(f"        {len(warnings)} rule(s) not loaded by any stage" + (f": {', '.join(warnings)}" if warnings else ""))
 
     report += ["## Problems", ""] + ([f"- {p}" for p in problems] or ["None. Every procedure step is traced."])
     out = ICM / "_build" / "trace-report.md"

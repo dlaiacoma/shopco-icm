@@ -1,5 +1,8 @@
 # Stage 50-shipto-capture: Check eligibility and capture a valid new ship-to address
 
+## Mode
+multi-turn
+
 ## Inputs
 | Layer | File/Location | Section/Scope | Why |
 |---|---|---|---|
@@ -16,6 +19,12 @@
 - get_eligibility
 - list_saved_addresses
 - validate_address
+
+## Required lookups
+At least one must succeed in this stage visit before any text-only reply. The runtime enforces this (CR-0005). Never answer from memory or earlier messages.
+- list_orders
+- get_order
+- get_eligibility
 
 ## Allowed actions
 (none)

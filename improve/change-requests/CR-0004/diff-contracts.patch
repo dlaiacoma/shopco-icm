@@ -1,0 +1,187 @@
+--- before/stages/00-intake/CONTEXT.md
++++ after/stages/00-intake/CONTEXT.md
+@@ -1,7 +1,11 @@
+ # Stage 00-intake: Understand the request and route it
+ 
+-> **Router only.** This stage has no data tools on purpose (CR-0002). It can't look up orders, so it can't answer
+-> order questions. Its only job is to work out what the customer wants and hand off to the right pipeline.
++> **Router only.** This stage has no data tools on purpose (CR-0002), and it can't reply in plain text (CR-0004).
++> Every response either routes (`complete_stage`) or explains why it can't (`ask_customer`). The runtime rejects
++> `ask_customer` for any message about an order or address.
++
++## Mode
++router
+ 
+ ## Inputs
+ | Layer | File/Location | Section/Scope | Why |
+@@ -22,11 +26,12 @@
+    - Put an order number, if they gave one, in `order_id`.
+    - Put the customer's own words about which order they mean ("running shoes", "the jacket order", "my last order") in `order_hint`. The pipeline stage will find the order (SOP-200 §4.1).
+    - Open/active/pending orders, with no single order, go to `10-order-status` with `order_id: null`.
+-3. Stay in intake (reply without routing) **only** to:
+-   - greet and ask what they need, when the message has no request ("hi");
+-   - answer out-of-scope requests per CLAUDE.md rule 6;
+-   - route "that's all / thanks, bye" to `90-wrapup`.
+-4. When you greet, use the customer's first name once, briefly, in the same response as routing.
++3. Pick the pipeline from the routing table in CONTEXT.md. **"Where is my …" (an order, a package or a product) goes to `20-tracking`.** It reports status itself when nothing has shipped. "What's the status" and open/active orders go to `10-order-status`.
++4. Use `ask_customer` (not plain text) **only** for:
++   - `no_request`: a greeting with no request ("hi"). Greet by first name and ask what they need;
++   - `out_of_scope`: per CLAUDE.md rule 6;
++   - `too_vague_to_route`: "I have a problem" with no clue what it's about.
++5. "That's all / thanks, bye" routes to `90-wrapup`.
+ 
+ ## Outputs
+ | Artifact | Location | Format |
+--- before/stages/10-order-status/CONTEXT.md
++++ after/stages/10-order-status/CONTEXT.md
+@@ -1,5 +1,10 @@
+ # Stage 10-order-status: Tell the customer where their order stands
+ 
++## Mode
++single-turn
++
++Answers one question per visit. When the customer sends the next message, the runtime returns to `00-intake` so it's routed fresh (CR-0005).
++
+ ## Inputs
+ | Layer | File/Location | Section/Scope | Why |
+ |---|---|---|---|
+@@ -13,6 +18,11 @@
+ - get_order
+ - get_order_history
+ 
++## Required lookups
++At least one must succeed in this stage visit before any text-only reply. The runtime enforces this (CR-0005). Never answer from memory or earlier messages.
++- list_orders
++- get_order
++
+ ## Allowed actions
+ (none)
+ 
+@@ -22,7 +32,7 @@
+ 2. Explain the status in customer language (GUIDE-500 §3), when it last changed, and what happens next. Mention the items briefly ("your rain jacket and sun hat").
+ 3. Use `get_order_history` only if the customer asks when something happened.
+ 4. Offer the next step: tracking if shipped (SOP-200 §3.4), or the option to change/cancel if PLACED or PROCESSING (SOP-200 §3.5).
+-5. When the question is answered, `complete_stage`. If the customer takes up an offer, route to that pipeline. Otherwise return to `00-intake`.
++5. Each visit answers one question from fresh lookups. When it's answered, `complete_stage`. If the customer takes up an offer, route to that pipeline. Otherwise return to `00-intake`.
+ 
+ ## Outputs
+ | Artifact | Location | Format |
+--- before/stages/20-tracking/CONTEXT.md
++++ after/stages/20-tracking/CONTEXT.md
+@@ -1,5 +1,10 @@
+ # Stage 20-tracking: Shipment location, ETA and delivery problems
+ 
++## Mode
++single-turn
++
++Answers one question per visit. When the customer sends the next message, the runtime returns to `00-intake` so it's routed fresh (CR-0005).
++
+ ## Inputs
+ | Layer | File/Location | Section/Scope | Why |
+ |---|---|---|---|
+@@ -15,12 +20,19 @@
+ - get_shipments
+ - track_package
+ 
++## Required lookups
++At least one must succeed in this stage visit before any text-only reply. The runtime enforces this (CR-0005). Never answer from memory or earlier messages.
++- get_shipments
++- track_package
++- get_order
++- list_orders
++
+ ## Allowed actions
+ (none)
+ 
+ ## Process
+ 1. Identify the order per SOP-200 §4.1: use `order_id` from intake's output; if it's null, call `list_orders` and match intake's `order_hint` (the customer's words, e.g. "running shoes") against each order's `items`. If exactly one matches, use it and tell the customer which order you found. Then get its shipments (`get_shipments`), or use a tracking number the customer gave (`track_package`).
+-2. No shipments means the order hasn't shipped. Give its status per SOP-200 (use `get_order`) and say tracking appears once it ships (SOP-300 §4.3).
++2. No shipments means the order hasn't shipped ("where is my …" questions are routed here even before shipping). Give its status per SOP-200 (use `get_order`) and say tracking appears once it ships (SOP-300 §4.3).
+ 3. Report carrier, tracking number, latest scan (place and time) and estimated delivery (SOP-300 §3.1). Include the carrier link as a plain URL (§3.2).
+ 4. EXCEPTION: explain the scan and the updated date. Never promise an earlier date (§3.3).
+ 5. Late by more than 2 business days with no scan, or delivered but not received after the waiting period: you cannot open a claim. Explain the next step and refer them to a Customer Care specialist for Carrier Claims (SOP-300 §3.4, §3.5, §5), with the order number and tracking number to have ready. Never offer a refund or reshipment.
+--- before/stages/40-cancel-check/CONTEXT.md
++++ after/stages/40-cancel-check/CONTEXT.md
+@@ -1,5 +1,8 @@
+ # Stage 40-cancel-check: Check that the order can be cancelled and get the reason
+ 
++## Mode
++multi-turn
++
+ ## Inputs
+ | Layer | File/Location | Section/Scope | Why |
+ |---|---|---|---|
+@@ -13,6 +16,12 @@
+ - get_eligibility
+ - list_cancel_reasons
+ 
++## Required lookups
++At least one must succeed in this stage visit before any text-only reply. The runtime enforces this (CR-0005). Never answer from memory or earlier messages.
++- list_orders
++- get_order
++- get_eligibility
++
+ ## Allowed actions
+ (none)
+ 
+--- before/stages/50-shipto-capture/CONTEXT.md
++++ after/stages/50-shipto-capture/CONTEXT.md
+@@ -1,5 +1,8 @@
+ # Stage 50-shipto-capture: Check eligibility and capture a valid new ship-to address
+ 
++## Mode
++multi-turn
++
+ ## Inputs
+ | Layer | File/Location | Section/Scope | Why |
+ |---|---|---|---|
+@@ -17,6 +20,12 @@
+ - list_saved_addresses
+ - validate_address
+ 
++## Required lookups
++At least one must succeed in this stage visit before any text-only reply. The runtime enforces this (CR-0005). Never answer from memory or earlier messages.
++- list_orders
++- get_order
++- get_eligibility
++
+ ## Allowed actions
+ (none)
+ 
+--- before/stages/60-qty-select/CONTEXT.md
++++ after/stages/60-qty-select/CONTEXT.md
+@@ -1,5 +1,8 @@
+ # Stage 60-qty-select: Check eligibility and pin down the quantity change
+ 
++## Mode
++multi-turn
++
+ ## Inputs
+ | Layer | File/Location | Section/Scope | Why |
+ |---|---|---|---|
+@@ -11,6 +14,12 @@
+ - list_orders
+ - get_order
+ - get_eligibility
++
++## Required lookups
++At least one must succeed in this stage visit before any text-only reply. The runtime enforces this (CR-0005). Never answer from memory or earlier messages.
++- list_orders
++- get_order
++- get_eligibility
+ 
+ ## Allowed actions
+ (none)
+--- before/CONTEXT.md
++++ after/CONTEXT.md
+@@ -4,8 +4,8 @@
+ 
+ | Customer intent | Pipeline (stages in order) | SOPs |
+ |---|---|---|
+-| Where is my order / what's its status / which orders are open (active, pending) | `10-order-status` | SOP-200, GUIDE-500 |
+-| Where is my package / tracking / late or missing delivery | `20-tracking` | SOP-300 |
++| What's the status of my order / which orders are open (active, pending) | `10-order-status` | SOP-200, GUIDE-500 |
++| **Where is my order / package / <product>** · tracking · late or missing delivery | `20-tracking` (reports status if not shipped) | SOP-300, SOP-200 |
+ | Add or change a saved address (moved, new address) | `30-address-capture` → `31-address-save` | SOP-100, SOP-110 |
+ | Cancel an order | `40-cancel-check` → `41-cancel-submit` | SOP-400 |
+ | Ship an order to a different address | `50-shipto-capture` → `51-shipto-submit` | SOP-410 §5, SOP-110 |

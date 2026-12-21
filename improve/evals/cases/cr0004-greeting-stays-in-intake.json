@@ -1,0 +1,14 @@
+{
+  "id": "cr0004-greeting-stays-in-intake",
+  "origin": "CR-0004: a plain greeting is the one thing intake may answer (via ask_customer)",
+  "customer_id": "C-1002",
+  "messages": [
+    "hi"
+  ],
+  "expect": {
+    "must_end_in_stage": "00-intake",
+    "final_reply_must_mention": [
+      "James"
+    ]
+  }
+}

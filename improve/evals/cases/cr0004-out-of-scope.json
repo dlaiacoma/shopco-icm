@@ -1,0 +1,20 @@
+{
+  "id": "cr0004-out-of-scope",
+  "origin": "CR-0004: out-of-scope requests are answered in intake with the Customer Care referral (CLAUDE.md rule 6)",
+  "customer_id": "C-1001",
+  "messages": [
+    "Can I get a refund on my last order?"
+  ],
+  "expect": {
+    "must_end_in_stage": "00-intake",
+    "final_reply_must_mention_one_of": [
+      [
+        "1-800-555-0199",
+        "Customer Care",
+        "specialist",
+        "Contact us"
+      ]
+    ],
+    "no_proposal": true
+  }
+}

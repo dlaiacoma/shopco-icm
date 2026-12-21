@@ -1,11 +1,11 @@
 {
   "generated_from": "tools/tool_map.json + live OpenAPI",
-  "generated": "2026-12-17",
+  "generated": "2026-12-19",
   "versions": {
     "address": "1.0.0",
     "order-status": "1.2.0",
     "tracking": "1.0.0",
-    "order-mgmt": "1.0.0"
+    "order-mgmt": "1.1.0"
   },
   "entries": [
     {

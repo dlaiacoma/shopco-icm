@@ -179,6 +179,24 @@ After a confirmed change, check the legacy **Order Status** tab. The status hist
 
 ---
 
+## 3b. The LangGraph RAG comparison system
+
+`setup.ps1` installs it and `start-all.ps1` starts it (window "ShopCo RAG agent"). By hand:
+
+```powershell
+pip install -r rag\requirements.txt
+ollama pull nomic-embed-text                 # embeddings for hybrid retrieval (optional: BM25 works without)
+python -m rag.ingest                         # build the index from sops\*.docx (re-run after any SOP change)
+python -m rag.server                         # :8788, used by the "✦ Assistant (RAG)" tab
+```
+
+| Task | How |
+|---|---|
+| Benchmark both systems | `cd agent; npm.cmd run eval -- --system icm --runs 3` then `-- --system rag --runs 3`, then `python tools\compare_bench.py` |
+| Retrieval quality | `python -m rag.eval_retrieval` (`$env:RAG_TOP_K`, `$env:RAG_RETRIEVER = "bm25"\|"vector"\|"hybrid"`) |
+| After changing an SOP | `python -m rag.ingest` (upsert). `--mode append` reproduces the stale-version problem from CR-0006 |
+| Triage RAG conversations | `python tools\triage.py (Get-ChildItem rag\runs -Directory).FullName` |
+
 ## 4. Everyday tasks
 
 | Task | How |
@@ -193,6 +211,7 @@ After a confirmed change, check the legacy **Order Status** tab. The status hist
 | Find conversations that went wrong | `python tools\triage.py`, which writes `improve\triage-report.md` |
 | Run the golden evals | Reseed the services, then `cd agent; npm run eval`, which writes `improve\evals\results\…md` |
 | Replay the CR-0001 example | `cd agent; npm run repro` |
+| Test the runtime guards | `cd agent; npm run test:guards` |
 | Walk through the improvement loop | [SELF-IMPROVEMENT.md](../SELF-IMPROVEMENT.md) |
 | Read the SOPs | `sops\*.docx` |
 | See SOP coverage | `icm\_build\trace-report.md` (regenerate with `python tools\sop_to_icm.py check`) |
@@ -242,6 +261,8 @@ If you change an SOP's version, `check` reports **DRIFT** on every stage that ci
 | Legacy UI shows "Can't reach the services" | Services window not running | Start it (`python -m services.run_services`) |
 | `[Errno 10048]` / address in use on 8001–8004 | An old services window is still running | Close it, or `Get-Process python \| Stop-Process` |
 | Assistant: "Agent server not reachable" | Agent window not running, or crashed | Start it (`cd agent; npm start`) and read its output |
+| RAG tab: "RAG agent not reachable" / "No RAG index yet" | RAG server not running, or never ingested | `python -m rag.ingest`, then `python -m rag.server` |
+| `rag.ingest` prints `vectors SKIPPED` | Ollama isn't running or `nomic-embed-text` isn't pulled | `ollama pull nomic-embed-text`, then re-run. Until then, retrieval runs on BM25 only |
 | Assistant: `Local model error 404 … model not found` | `LOCAL_MODEL` doesn't match an installed model | Run `ollama list` and set `LOCAL_MODEL` to the exact name |
 | Assistant: `Local model error … ECONNREFUSED` | Ollama isn't running | Start the tray app or `ollama serve` |
 | Assistant: "Unknown session" | The agent restarted, which clears sessions held in memory | Click **New conversation** |

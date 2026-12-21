@@ -1,7 +1,7 @@
 """Order Management Service (port 8004): change or cancel orders that have not shipped.
 
 Business rules (mirrors SOP-400 / SOP-410):
-  cancel            -> status PLACED or PROCESSING
+  cancel            -> status PLACED or PROCESSING; Gold members also PACKED (v1.1, CR-0006 / SOP-400 §4.6)
   change ship-to    -> status PLACED or PROCESSING, address must validate, no PO boxes
   change quantities -> status PLACED only, 1-5 per line, can't remove the last line (cancel instead)
 """
@@ -15,11 +15,12 @@ from services.common.app import create_app
 from services.common.db import connect, now_iso, row, rows
 from services.seed import totals
 
-app = create_app("Order Management Service", "Cancel orders, change shipping address and item quantities.")
+app = create_app("Order Management Service", "Cancel orders, change shipping address and item quantities.", version="1.1.0")
 
 ADDRESS_SVC = os.environ.get("ADDRESS_SVC_URL", "http://localhost:8001")
 
 CANCELLABLE = {"PLACED", "PROCESSING"}
+GOLD_CANCELLABLE = CANCELLABLE | {"PACKED"}  # CR-0006: Gold members can cancel until the order ships
 READDRESSABLE = {"PLACED", "PROCESSING"}
 EDITABLE_ITEMS = {"PLACED"}
 CANCEL_REASONS = ["ORDERED_BY_MISTAKE", "FOUND_BETTER_PRICE", "DELIVERY_TOO_SLOW",
@@ -48,6 +49,18 @@ class ShipToIn(Actor):
 
 class QtyIn(Actor):
     qty: int = Field(..., ge=0, le=MAX_QTY, description="0 removes the line")
+
+
+def _tier(customer_id: str) -> str:
+    try:
+        r = httpx.get(f"{ADDRESS_SVC}/customers/{customer_id}", timeout=5)
+        return r.json().get("tier", "Standard") if r.is_success else "Standard"
+    except httpx.HTTPError:
+        return "Standard"  # fail closed: the stricter rule applies if the tier can't be read
+
+
+def cancellable_for(order: dict) -> set[str]:
+    return GOLD_CANCELLABLE if _tier(order["customer_id"]) == "Gold" else CANCELLABLE
 
 
 def _order(db, oid: str) -> dict:
@@ -88,11 +101,12 @@ def eligibility(oid: str):
     with connect() as db:
         o = _order(db, oid)
         st = o["status"]
+        cancellable = cancellable_for(o)
         def reason(ok, allowed):
             return None if ok else f"Not allowed when status is {st} (allowed: {', '.join(sorted(allowed))})."
         return {
-            "order_id": o["id"], "status": st,
-            "can_cancel": st in CANCELLABLE, "cancel_reason": reason(st in CANCELLABLE, CANCELLABLE),
+            "order_id": o["id"], "status": st, "customer_tier": _tier(o["customer_id"]),
+            "can_cancel": st in cancellable, "cancel_reason": reason(st in cancellable, cancellable),
             "can_change_address": st in READDRESSABLE,
             "change_address_reason": reason(st in READDRESSABLE, READDRESSABLE),
             "can_modify_items": st in EDITABLE_ITEMS,
@@ -106,7 +120,7 @@ def cancel(oid: str, body: CancelIn):
         raise HTTPException(422, f"reason must be one of {CANCEL_REASONS}")
     with connect() as db:
         o = _order(db, oid)
-        if o["status"] not in CANCELLABLE:
+        if o["status"] not in cancellable_for(o):
             raise HTTPException(409, f"Order {o['id']} is {o['status']} and can no longer be cancelled.")
         db.execute("UPDATE orders SET status='CANCELLED', cancel_reason=? WHERE id=?", (body.reason, o["id"]))
         _event(db, o["id"], "CANCELLED", f"Cancelled: {body.reason}" + (f" ({body.note})" if body.note else ""),

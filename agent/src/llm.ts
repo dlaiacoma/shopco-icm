@@ -18,8 +18,9 @@ export function makeLLM(): LLM {
 
 export function anthropicLLM(): LLM {
   const client = new Anthropic(); // reads ANTHROPIC_API_KEY
-  return async ({ system, messages, tools }) => {
-    const res = await client.messages.create({ model: MODEL, max_tokens: 1200, system, messages, tools });
+  return async ({ system, messages, tools, toolChoice }) => {
+    const res = await client.messages.create({ model: MODEL, max_tokens: 1200, system, messages, tools,
+      ...(toolChoice ? { tool_choice: { type: toolChoice } } : {}) });
     return { content: res.content, usage: { input_tokens: res.usage.input_tokens, output_tokens: res.usage.output_tokens } };
   };
 }
@@ -65,6 +66,8 @@ export function fromOpenAI(msg: { content?: string | null; tool_calls?: { id?: s
   return content;
 }
 
+// Local servers differ in tool_choice support, so router enforcement for local models relies on the runtime's
+// corrective retry (runtime.ts, CR-0004) instead.
 export function localLLM(): LLM {
   return async ({ system, messages, tools }) => {
     const res = await fetch(`${LOCAL_URL}/chat/completions`, {

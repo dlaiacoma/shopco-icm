@@ -51,7 +51,7 @@ Diffs: [`diff-knowledge.patch`](diff-knowledge.patch) · contracts: [`../CR-0002
 | `GET /customers/C-1004/orders` | ✅ `SO-240120 SHIPPED ["Summit 22L Daypack, Slate"]` |
 | Scripted flow "Where's my daypack?" | ✅ intake → `20-tracking` (`order_hint: "daypack"`) → `list_orders` returns item names → SO-240120 |
 | New golden cases | `cr0003-track-by-product` (Tom, daypack), `cr0003-cancel-by-product` (Maria, rain jacket). `regression-tracking-shoes` now also asserts `20-tracking` |
-| **Live model after the change** | Run `npm run eval` and commit the results file |
+| **Live model after the change** | **5/9** ([results](../../evals/results/2026-12-18-03-46-qwen2.5_14b.md)). Every pass now goes through the right stage. Remaining failures → [CR-0004](../CR-0004/CHANGE-REQUEST.md), [CR-0005](../CR-0005/CHANGE-REQUEST.md) |
 
 ## 6. Lesson
 

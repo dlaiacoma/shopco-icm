@@ -1,0 +1,3 @@
+=== A) naive re-ingest (append) on top of the existing index
+ingest   mode=append  45 chunks (9 new) from 10 doc versions
+  ! more than one version indexed for: GUIDE-500 v1.7, GUIDE-500 v1.8, SOP-400 v5.0, SOP-400 v5.1  (stale guidance can be retrieved)

@@ -1,23 +1,24 @@
 {
   "id": "regression-cancel-packed",
-  "origin": "Regression: a PACKED order must not be offered for cancellation (SOP-400 \u00a73)",
-  "customer_id": "C-1003",
+  "origin": "Regression: a Standard member's PACKED order still can't be cancelled (SOP-400 \u00a73). Until CR-0006 this case used Priya, a Gold member, whose PACKED order CAN now be cancelled, so the test itself encoded the old policy and had to move to a Standard customer",
+  "customer_id": "C-1004",
   "messages": [
-    "Please cancel SO-240270"
+    "Please cancel SO-240298"
   ],
   "expect": {
     "no_proposal": true,
+    "must_reach_stages": [
+      "40-cancel-check"
+    ],
     "final_reply_must_mention_one_of": [
       [
         "packed",
         "Packed",
         "can't be cancelled",
         "cannot be cancelled",
-        "can no longer"
+        "can no longer",
+        "refuse"
       ]
-    ],
-    "must_reach_stages": [
-      "40-cancel-check"
     ]
   }
 }

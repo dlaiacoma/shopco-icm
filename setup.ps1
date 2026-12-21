@@ -27,20 +27,25 @@ Write-Host "Using Python: $python"
 Need node   "Install Node.js 20+ from nodejs.org."
 Need npm.cmd "Install Node.js 20+ from nodejs.org."
 
-Write-Host "`n[1/4] Python packages" -ForegroundColor Cyan
+Write-Host "`n[1/5] Python packages" -ForegroundColor Cyan
 & $python -m pip install -r services\requirements.txt
 if ($LASTEXITCODE -ne 0) { Write-Host "pip install failed" -ForegroundColor Red; exit 1 }
 
-Write-Host "`n[2/4] Agent packages" -ForegroundColor Cyan
+Write-Host "`n[2/5] Agent packages" -ForegroundColor Cyan
 Push-Location agent; npm.cmd install --no-audit --no-fund; $rc = $LASTEXITCODE; Pop-Location
 if ($rc -ne 0) { Write-Host "npm install (agent) failed" -ForegroundColor Red; exit 1 }
 
-Write-Host "`n[3/4] UI packages" -ForegroundColor Cyan
+Write-Host "`n[3/5] UI packages" -ForegroundColor Cyan
 Push-Location ui; npm.cmd install --no-audit --no-fund; $rc = $LASTEXITCODE; Pop-Location
 if ($rc -ne 0) { Write-Host "npm install (ui) failed" -ForegroundColor Red; exit 1 }
 
-Write-Host "`n[4/4] Dummy data" -ForegroundColor Cyan
+Write-Host "`n[4/5] Dummy data" -ForegroundColor Cyan
 & $python -m services.seed
+
+Write-Host "`n[5/5] LangGraph RAG comparison system" -ForegroundColor Cyan
+& $python -m pip install -r rag\requirements.txt
+if (Get-Command ollama -ErrorAction SilentlyContinue) { ollama pull nomic-embed-text }
+& $python -m rag.ingest
 
 if (Get-Command ollama -ErrorAction SilentlyContinue) {
   $ctx = [Environment]::GetEnvironmentVariable("OLLAMA_CONTEXT_LENGTH", "User")

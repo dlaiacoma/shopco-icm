@@ -72,7 +72,7 @@ Diff (CR-0002 and CR-0003 together): [`diff-contracts.patch`](diff-contracts.pat
 | Smoke test, CR-0001 replay | ✅ / ❌ as designed |
 | `sop_to_icm.py check` | ✅ 0 problems |
 | New golden cases | `cr0002-bare-order-number`, `cr0002-status-routes`, plus `must_reach_stages` on all existing order cases |
-| **Live model after the change** | Run `npm run eval` and commit the results file |
+| **Live model after the change** | **5/9** ([results](../../evals/results/2026-12-18-03-46-qwen2.5_14b.md)). Every pass now goes through the right stage. Remaining failures → [CR-0004](../CR-0004/CHANGE-REQUEST.md), [CR-0005](../CR-0005/CHANGE-REQUEST.md) |
 
 ## 6. Trade-off accepted
 

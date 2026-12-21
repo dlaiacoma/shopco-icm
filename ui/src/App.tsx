@@ -12,7 +12,7 @@ const TABS = [
   { id: "tracking", label: "Tracking" },
   { id: "manage", label: "Order Management" },
 ] as const;
-type Tab = (typeof TABS)[number]["id"] | "assistant";
+type Tab = (typeof TABS)[number]["id"] | "assistant" | "rag";
 
 export default function App() {
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -24,7 +24,7 @@ export default function App() {
   const cust = customers.find((c) => c.id === cid);
 
   return (
-    <div className={tab === "assistant" ? "app modern" : "app legacy"}>
+    <div className={tab === "assistant" || tab === "rag" ? "app modern" : "app legacy"}>
       <header>
         <div className="brand">ShopCo <span>Care Console</span> <em>v2.3</em></div>
         <nav>
@@ -33,6 +33,9 @@ export default function App() {
           ))}
           <a className={`assistant-tab ${tab === "assistant" ? "on" : ""}`} onClick={() => setTab("assistant")}>
             ✦ Assistant (ICM)
+          </a>
+          <a className={`assistant-tab rag-tab ${tab === "rag" ? "on" : ""}`} onClick={() => setTab("rag")}>
+            ✦ Assistant (RAG)
           </a>
         </nav>
         <div className="who">
@@ -43,7 +46,7 @@ export default function App() {
         </div>
       </header>
       {down && <div className="error">Can't reach the services. Start them with <code>python -m services.run_services</code>.</div>}
-      {cust && tab !== "assistant" && (
+      {cust && tab !== "assistant" && tab !== "rag" && (
         <div className="custbar">
           <b>{cust.first_name} {cust.last_name}</b> · {cust.email} · {cust.phone} · {cust.tier} member since {cust.member_since}
         </div>
@@ -53,7 +56,8 @@ export default function App() {
         {tab === "orders" && <OrdersPage cid={cid} />}
         {tab === "tracking" && <TrackingPage cid={cid} />}
         {tab === "manage" && <OrderMgmtPage cid={cid} />}
-        {tab === "assistant" && cust && <AssistantPage customer={cust} />}
+        {tab === "assistant" && cust && <AssistantPage key="icm" customer={cust} system="icm" />}
+        {tab === "rag" && cust && <AssistantPage key="rag" customer={cust} system="rag" />}
       </main>
     </div>
   );

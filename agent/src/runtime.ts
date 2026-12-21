@@ -20,6 +20,9 @@ export interface Session {
   id: string; customer: Customer; role: Role; stage: string; runDir: string;
   messages: Msg[]; visit: number; completed: { stage: string; at: string }[];
   proposals: Proposal[]; trace: TraceEvent[]; lastContext: LoadedFile[]; loggedStage?: string;
+  guards: boolean;               // CR-0004/0005 runtime guards (off only to replay historical behavior)
+  visitLookups: Set<string>;     // read tools that succeeded in the current stage visit (CR-0005)
+  answeredInSingleTurn?: boolean; // a single-turn stage has answered; the next question re-routes (CR-0005)
 }
 
 export interface TurnResult {
@@ -28,7 +31,7 @@ export interface TurnResult {
   completed: Session["completed"];
 }
 
-export type LLM = (req: { system: string; messages: Anthropic.MessageParam[]; tools: Anthropic.Tool[] })
+export type LLM = (req: { system: string; messages: Anthropic.MessageParam[]; tools: Anthropic.Tool[]; toolChoice?: "any" })
   => Promise<{ content: Anthropic.ContentBlock[]; usage?: { input_tokens: number; output_tokens: number } }>;
 
 const sessions = new Map<string, Session>();
@@ -36,12 +39,13 @@ const stageKey = (s: Session) => `${s.stage}#${s.visit}`;
 export const getSession = (id: string) => sessions.get(id);
 const now = () => new Date().toISOString();
 
-export function createSession(customer: Customer, roleName = "digital-assistant"): Session {
+export function createSession(customer: Customer, roleName = "digital-assistant", opts: { guards?: boolean } = {}): Session {
   const id = `${new Date().toISOString().slice(0, 10)}-${customer.id}-${crypto.randomBytes(3).toString("hex")}`;
   const runDir = path.join(ICM_ROOT, "runs", id);
   fs.mkdirSync(runDir, { recursive: true });
   const s: Session = { id, customer, role: loadRole(roleName), stage: "00-intake", runDir, messages: [], visit: 0,
-    completed: [], proposals: [], trace: [], lastContext: [] };
+    completed: [], proposals: [], trace: [], lastContext: [], visitLookups: new Set(),
+    guards: opts.guards ?? true };
   sessions.set(id, s);
   persist(s);
   return s;
@@ -102,6 +106,18 @@ function buildTools(s: Session, stage: ReturnType<typeof loadStage>): Anthropic.
       } },
     });
   }
+  if (stage.mode === "router") {
+    tools.push({
+      name: "ask_customer",
+      description: "Reply to the customer WITHOUT routing. Only for: a message with no request (\"hi\"), an out-of-scope request (CLAUDE.md rule 6), " +
+        "or a request too vague to route (\"I have a problem\"). Any message about an order, delivery, tracking, cancelling, changes or addresses " +
+        "must be routed with complete_stage instead.",
+      input_schema: { type: "object", required: ["reason", "text"], properties: {
+        reason: { type: "string", enum: ["no_request", "out_of_scope", "too_vague_to_route"] },
+        text: { type: "string", description: "The message to the customer." },
+      } },
+    });
+  }
   tools.push({
     name: "complete_stage",
     description: `Finish stage ${s.stage}: save its output and move to the next stage. Allowed next stages: ${stage.next.join(", ")}.`,
@@ -144,9 +160,26 @@ export async function turn(s: Session, llm: LLM, userText: string, opts: { event
     trace.push(ev); s.trace.push(ev);
     appendJsonl(s, "trace.jsonl", { ...ev, stage: s.stage, ...persistOnly }); // durable trace for triage/evals
   };
+  // CR-0005: a single-turn stage that already answered hands the next question back to intake for fresh routing.
+  if (!opts.event && s.guards && s.answeredInSingleTurn && loadStage(s.stage).mode === "single-turn") {
+    const from = s.stage;
+    if (!fs.existsSync(path.join(s.runDir, from, "output.json"))) writeOutput(s, from, { auto_closed: true });
+    s.completed.push({ stage: from, at: now() });
+    s.stage = "00-intake"; s.visit++; s.visitLookups = new Set();
+    log("auto_close", { from, to: "00-intake" });
+  }
+  s.answeredInSingleTurn = false;
   s.messages.push({ role: "user", content: [{ type: "text", text: userText }], stage: stageKey(s), event: opts.event });
   appendTranscript(s, opts.event ? "event" : "customer", userText);
   log(opts.event ? "event" : "user", { text: userText });
+  const retried = { router: false, grounding: false };
+  // Router enforcement applies to a fresh customer message that starts in the router. Returning to intake
+  // mid-turn after a pipeline finishes ("Anything else?") is a normal close, not a skipped route.
+  let routerEnforced = s.guards && !opts.event && loadStage(s.stage).mode === "router";
+  const correct = (kind: "router" | "grounding", note: string) => {
+    retried[kind] = true;
+    s.messages.push({ role: "user", content: [{ type: "text", text: `[RUNTIME CHECK] ${note}` }], stage: stageKey(s), event: true });
+  };
 
   for (let step = 0; step < s.role.max_steps_per_turn; step++) {
     const { stage, system, ctx } = buildSystem(s);
@@ -159,22 +192,42 @@ export async function turn(s: Session, llm: LLM, userText: string, opts: { event
       s.loggedStage = stage.id;
     }
     const tools = buildTools(s, stage);
-    const res = await llm({ system, messages: compact(s), tools });
+    const res = await llm({ system, messages: compact(s), tools, toolChoice: stage.mode === "router" ? "any" : undefined });
     log("llm", { step, usage: res.usage });
     s.messages.push({ role: "assistant", content: res.content as Block[], stage: stageKey(s) });
-
-    for (const b of res.content) if (b.type === "text" && b.text.trim()) {
-      replies.push(b.text.trim());
-      appendTranscript(s, "assistant", b.text.trim());
-      log("reply", { text: b.text.trim() });
-    }
     const uses = res.content.filter((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
-    if (!uses.length) break;
+    const texts = res.content.filter((b): b is Anthropic.TextBlock => b.type === "text" && !!b.text.trim()).map((b) => b.text.trim());
+
+    // CR-0004: a router may not chat. It must route (complete_stage) or explain why not (ask_customer).
+    if (!uses.length && stage.mode === "router" && routerEnforced && !retried.router) {
+      log("router_violation", { text: texts.join(" ").slice(0, 300) });
+      correct("router", "This is a router stage. Do not reply in plain text. Call complete_stage to route the request " +
+        "(put any order number in order_id and the customer's description in order_hint), or call ask_customer if the " +
+        "message truly has no routable request.");
+      continue;
+    }
+    // CR-0005: facts come from tools. A text-only answer needs a successful lookup in this stage visit.
+    if (!uses.length && s.guards && stage.requiredLookups.length && !stage.requiredLookups.some((t) => s.visitLookups.has(t))
+        && !retried.grounding) {
+      log("grounding_violation", { text: texts.join(" ").slice(0, 300), required: stage.requiredLookups });
+      correct("grounding", `Don't answer from memory or earlier messages. Call ${stage.requiredLookups.join(" or ")} ` +
+        "now for this question, then answer from the result.");
+      continue;
+    }
+    for (const t of texts) {
+      replies.push(t);
+      appendTranscript(s, "assistant", t);
+      log("reply", { text: t });
+    }
+    if (!uses.length) {
+      if (stage.mode === "single-turn") s.answeredInSingleTurn = true;
+      break;
+    }
 
     const results: Block[] = [];
     const stageAtCall = s.stage;
     const keyAtCall = stageKey(s);
-    let nextStage: string | null = null, proposed = false;
+    let nextStage: string | null = null, proposed = false, asked = false;
     for (const u of uses) {
       const input = (u.input ?? {}) as Record<string, unknown>;
       let result: unknown;
@@ -189,6 +242,22 @@ export async function turn(s: Session, llm: LLM, userText: string, opts: { event
           result = { ok: true, saved: `runs/${s.id}/${stageAtCall}/output.json`, now_in_stage: next,
             note: "The next stage's contract and inputs are now loaded. Continue there." };
         }
+      } else if (u.name === "ask_customer" && stage.mode === "router") {
+        const reason = String(input.reason ?? "");
+        const text = String(input.text ?? "").trim();
+        // Deterministic backstop: anything that names an order or an order-related task must be routed.
+        const routable = s.guards && /\bSO-\d{6}\b/i.test(userText) ||
+          /\b(order|orders|where|track|tracking|status|cancel|deliver|delivery|arriv|ship|shipped|package|address|moved|quantity|change)\b/i.test(userText);
+        if (!text) result = { error: "text is required" };
+        else if (routable && reason !== "out_of_scope") {
+          result = { error: "This message is about an order or address, so it must be routed with complete_stage " +
+            "(order number in order_id, the customer's description in order_hint). Do not ask the customer first." };
+          log("ask_rejected", { reason, text: text.slice(0, 200) });
+        } else {
+          replies.push(text); appendTranscript(s, "assistant", text); log("reply", { text, via: "ask_customer", reason });
+          result = { ok: true, note: "Sent. Wait for the customer's reply." };
+          asked = true;
+        }
       } else if (u.name === "propose_action") {
         result = await propose(s, stage, input, log);
         proposed = !(result as { error?: string }).error;
@@ -198,6 +267,7 @@ export async function turn(s: Session, llm: LLM, userText: string, opts: { event
       } else {
         const t0 = Date.now();
         result = await runTool(u.name, input, { customerId: s.customer.id });
+        if (!(result as { error?: unknown })?.error) s.visitLookups.add(u.name);
         log("tool", { name: u.name, input, ms: Date.now() - t0,
           ok: !(result as { error?: unknown })?.error, preview: JSON.stringify(result).slice(0, 300) },
           { result: JSON.stringify(result).slice(0, 8000) });
@@ -205,8 +275,8 @@ export async function turn(s: Session, llm: LLM, userText: string, opts: { event
       results.push({ type: "tool_result", tool_use_id: u.id, content: JSON.stringify(result).slice(0, 8000) });
     }
     s.messages.push({ role: "user", content: results, stage: keyAtCall });
-    if (nextStage) { s.stage = nextStage; s.visit++; }
-    if (proposed) break; // wait for the human click
+    if (nextStage) { s.stage = nextStage; s.visit++; s.visitLookups = new Set(); routerEnforced = false; }
+    if (proposed || asked) break; // wait for the human click / the customer's answer
   }
   persist(s);
   const pending = s.proposals.find((p) => p.status === "pending") ?? null;

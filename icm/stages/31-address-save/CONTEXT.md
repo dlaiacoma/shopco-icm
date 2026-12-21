@@ -1,5 +1,8 @@
 # Stage 31-address-save: Propose saving the address, then confirm it
 
+## Mode
+multi-turn
+
 ## Inputs
 | Layer | File/Location | Section/Scope | Why |
 |---|---|---|---|

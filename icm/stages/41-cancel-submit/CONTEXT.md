@@ -1,5 +1,8 @@
 # Stage 41-cancel-submit: Propose the cancellation, then confirm it
 
+## Mode
+multi-turn
+
 ## Inputs
 | Layer | File/Location | Section/Scope | Why |
 |---|---|---|---|
@@ -32,4 +35,4 @@
 ## Traceability
 | Doc | Version | Sections |
 |---|---|---|
-| SOP-400 | 5.0 | 5.4-5.6, 4.3, 4.5 |
+| SOP-400 | 5.1 | 5.4-5.6, 4.3, 4.5 |

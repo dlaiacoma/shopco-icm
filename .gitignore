@@ -5,3 +5,5 @@ icm/runs/
 __pycache__/
 .env
 improve/triage-report.md
+rag/index/
+rag/runs/

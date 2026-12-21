@@ -12,13 +12,14 @@ const text = (t: string) => ({ type: "text", text: t, citations: null }) as Anth
 type Step = { stage: string; check?: (req: Parameters<LLM>[0]) => void; reply: Anthropic.ContentBlock[] };
 const script: Step[] = [
   { stage: "00-intake",
-    check: (req) => assert.deepEqual(req.tools.map((t) => t.name), ["complete_stage"], "CR-0002: intake is router-only"),
+    check: (req) => assert.deepEqual(req.tools.map((t) => t.name), ["ask_customer", "complete_stage"], "CR-0002/0004: intake is router-only"),
     reply: [text("Hi Maria! Let me look at that order."),
     use("complete_stage", { output: { requests: ["cancel SO-240288"], queue: ["40-cancel-check"], order_id: "SO-240288", notes: "" }, next_stage: "40-cancel-check" })] },
   { stage: "40-cancel-check",
     check: (req) => {
-      assert.ok(req.system.includes('scope="§3, §4.1-4.4, §5.1-5.4"'), "SOP-400 scoped load");
+      assert.ok(req.system.includes('scope="§3, §4.1-4.4, §4.6, §5.1-5.4"'), "SOP-400 scoped load");
       assert.ok(req.system.includes("4.2 A cancellation reason is required"), "SOP-400 §4.2 present");
+      assert.ok(req.system.includes("4.6 Gold members may cancel"), "CR-0006: SOP-400 §4.6 loaded");
       assert.ok(!req.system.includes("## 6. Systems"), "SOP-400 §6 not loaded");
       assert.ok(req.tools.some((t) => t.name === "get_eligibility"));
       assert.ok(!req.tools.some((t) => t.name === "propose_action"), "no actions in check stage");

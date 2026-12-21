@@ -1,0 +1,184 @@
+[
+  {
+    "id": "open-orders",
+    "query": "what active orders do I have?",
+    "expect": [
+      {
+        "doc": "GUIDE-500",
+        "contains": "2.1 An open order is any order"
+      }
+    ]
+  },
+  {
+    "id": "not-arrived",
+    "query": "Which of my orders haven't arrived yet?",
+    "expect": [
+      {
+        "doc": "GUIDE-500",
+        "contains": "2.1 An open order is any order"
+      }
+    ]
+  },
+  {
+    "id": "where-shoes",
+    "query": "Where are my running shoes?",
+    "expect": [
+      {
+        "doc": "SOP-300",
+        "contains": "3.1 Share the carrier"
+      }
+    ]
+  },
+  {
+    "id": "where-daypack",
+    "query": "Where's my daypack?",
+    "expect": [
+      {
+        "doc": "SOP-300",
+        "contains": "3.1 Share the carrier"
+      }
+    ]
+  },
+  {
+    "id": "late-package",
+    "query": "My package is late and tracking hasn't moved",
+    "expect": [
+      {
+        "doc": "SOP-300",
+        "contains": "3.4 Late package"
+      }
+    ]
+  },
+  {
+    "id": "delivered-missing",
+    "query": "It says delivered but I never got it",
+    "expect": [
+      {
+        "doc": "SOP-300",
+        "contains": "3.5 Delivered but not received"
+      }
+    ]
+  },
+  {
+    "id": "cancel-jacket",
+    "query": "I want to cancel my rain jacket order",
+    "expect": [
+      {
+        "doc": "SOP-400",
+        "contains": "## 3. Eligibility"
+      }
+    ]
+  },
+  {
+    "id": "cancel-packed",
+    "query": "Please cancel SO-240270, it's packed",
+    "expect": [
+      {
+        "doc": "SOP-400",
+        "contains": "| PACKED |"
+      }
+    ]
+  },
+  {
+    "id": "refund-timing",
+    "query": "When will the charge disappear after I cancel?",
+    "expect": [
+      {
+        "doc": "SOP-400",
+        "contains": "4.5 Refund timing"
+      }
+    ]
+  },
+  {
+    "id": "ship-to-change",
+    "query": "Can you send my order to a different address?",
+    "expect": [
+      {
+        "doc": "SOP-410",
+        "contains": "5.2 Ask whether the new address"
+      }
+    ]
+  },
+  {
+    "id": "po-box",
+    "query": "Can my order ship to my PO Box?",
+    "expect": [
+      {
+        "doc": "SOP-110",
+        "contains": "4.4 PO Boxes"
+      }
+    ]
+  },
+  {
+    "id": "quantity",
+    "query": "Make it 2 daypacks instead of 1",
+    "expect": [
+      {
+        "doc": "SOP-410",
+        "contains": "4.4 Quantities"
+      }
+    ]
+  },
+  {
+    "id": "swap-size",
+    "query": "Can I swap the jacket for a different size?",
+    "expect": [
+      {
+        "doc": "SOP-410",
+        "contains": "Item swaps"
+      }
+    ]
+  },
+  {
+    "id": "moved",
+    "query": "I moved, please update my address",
+    "expect": [
+      {
+        "doc": "SOP-100",
+        "contains": "5.2 Collect street address"
+      }
+    ]
+  },
+  {
+    "id": "needs-unit",
+    "query": "It says my building needs an apartment number",
+    "expect": [
+      {
+        "doc": "SOP-110",
+        "contains": "NEEDS_UNIT"
+      }
+    ]
+  },
+  {
+    "id": "shipping-cost",
+    "query": "How much does shipping cost?",
+    "expect": [
+      {
+        "doc": "GUIDE-500",
+        "contains": "Standard (Ground): free on orders"
+      }
+    ]
+  },
+  {
+    "id": "gold-cancel-packed",
+    "query": "I'm a Gold member, can I still cancel my order? It's packed but hasn't shipped.",
+    "expect": [
+      {
+        "doc": "SOP-400",
+        "contains": "4.6 Gold members may cancel"
+      }
+    ],
+    "added_by": "CR-0006"
+  },
+  {
+    "id": "packed-what-now",
+    "query": "My order says packed. What can I still do?",
+    "expect": [
+      {
+        "doc": "GUIDE-500",
+        "contains": "Gold members: cancel"
+      }
+    ],
+    "added_by": "CR-0006"
+  }
+]

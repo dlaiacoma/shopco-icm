@@ -4,8 +4,8 @@ Every conversation starts in `00-intake`. Intake is a **router only**: it has no
 
 | Customer intent | Pipeline (stages in order) | SOPs |
 |---|---|---|
-| Where is my order / what's its status / which orders are open (active, pending) | `10-order-status` | SOP-200, GUIDE-500 |
-| Where is my package / tracking / late or missing delivery | `20-tracking` | SOP-300 |
+| What's the status of my order / which orders are open (active, pending) | `10-order-status` | SOP-200, GUIDE-500 |
+| **Where is my order / package / <product>** · tracking · late or missing delivery | `20-tracking` (reports status if not shipped) | SOP-300, SOP-200 |
 | Add or change a saved address (moved, new address) | `30-address-capture` → `31-address-save` | SOP-100, SOP-110 |
 | Cancel an order | `40-cancel-check` → `41-cancel-submit` | SOP-400 |
 | Ship an order to a different address | `50-shipto-capture` → `51-shipto-submit` | SOP-410 §5, SOP-110 |

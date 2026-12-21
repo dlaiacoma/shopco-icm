@@ -1,0 +1,2 @@
+=== B) correct re-ingest (upsert by doc_id)
+ingest   mode=upsert  38 chunks (38 new) from 8 doc versions

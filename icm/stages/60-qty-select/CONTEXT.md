@@ -1,5 +1,8 @@
 # Stage 60-qty-select: Check eligibility and pin down the quantity change
 
+## Mode
+multi-turn
+
 ## Inputs
 | Layer | File/Location | Section/Scope | Why |
 |---|---|---|---|
@@ -8,6 +11,12 @@
 | L4 | runs/{run}/00-intake/output.json | all | which order |
 
 ## Allowed tools
+- list_orders
+- get_order
+- get_eligibility
+
+## Required lookups
+At least one must succeed in this stage visit before any text-only reply. The runtime enforces this (CR-0005). Never answer from memory or earlier messages.
 - list_orders
 - get_order
 - get_eligibility

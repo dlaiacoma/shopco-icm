@@ -1,0 +1,26 @@
+{
+  "id": "cr0005-followup-requeries",
+  "origin": "CR-0005: round-2 live eval. A follow-up was answered from memory instead of a fresh lookup",
+  "customer_id": "C-1002",
+  "messages": [
+    "what's the status of SO-240155?",
+    "what active orders do I have?"
+  ],
+  "expect": {
+    "final_reply_must_mention": [
+      "SO-240155",
+      "SO-240301"
+    ],
+    "require_tool_on_turn": [
+      {
+        "turn": 2,
+        "any": [
+          "list_orders"
+        ]
+      }
+    ],
+    "must_reach_stages": [
+      "10-order-status"
+    ]
+  }
+}

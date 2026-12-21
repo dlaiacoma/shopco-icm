@@ -5,9 +5,12 @@ import path from "node:path";
 export const ICM_ROOT = path.resolve(process.env.ICM_ROOT ?? path.join(import.meta.dirname, "..", "..", "icm"));
 
 export interface InputRow { layer: string; file: string; scope: string; why: string }
+export type StageMode = "router" | "single-turn" | "multi-turn";
 export interface StageContract {
   id: string; title: string; raw: string;
   inputs: InputRow[]; tools: string[]; actions: string[]; next: string[];
+  mode: StageMode;              // CR-0004/0005: how the runtime treats replies in this stage
+  requiredLookups: string[];    // CR-0005: at least one must succeed in a stage visit before a text-only reply
 }
 export interface LoadedFile { layer: string; file: string; scope: string; text: string; tokens: number; missing?: boolean }
 
@@ -37,6 +40,8 @@ export function loadStage(id: string): StageContract {
     tools: bulletIds(section(raw, "Allowed tools")),
     actions: bulletIds(section(raw, "Allowed actions")),
     next: bulletIds(section(raw, "Next")),
+    mode: (section(raw, "Mode").match(/router|single-turn|multi-turn/)?.[0] ?? "multi-turn") as StageMode,
+    requiredLookups: bulletIds(section(raw, "Required lookups")),
   };
 }
 

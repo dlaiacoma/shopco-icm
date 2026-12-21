@@ -1,5 +1,8 @@
 # Stage 90-wrapup: Close the conversation and write the contact summary
 
+## Mode
+multi-turn
+
 ## Inputs
 | Layer | File/Location | Section/Scope | Why |
 |---|---|---|---|

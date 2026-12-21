@@ -1,7 +1,7 @@
 ---
 service: order-mgmt
 title: Order Management Service
-version: "1.0.0"
+version: "1.1.0"
 generated: true
 ---
 

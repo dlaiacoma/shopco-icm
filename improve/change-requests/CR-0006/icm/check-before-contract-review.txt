@@ -1,0 +1,7 @@
+        5 rule(s) not loaded by any stage: SOP-010 §3.2, SOP-010 §3.4, SOP-010 §4.1, SOP-400 §4.6, SOP-410 §4.6
+check   5 problem(s)  ->  icm/_build/trace-report.md
+  ! 00-intake: DRIFT. Cites GUIDE-500 v1.7, but the source is v1.8
+  ! 10-order-status: DRIFT. Cites GUIDE-500 v1.7, but the source is v1.8
+  ! 20-tracking: DRIFT. Cites GUIDE-500 v1.7, but the source is v1.8
+  ! 40-cancel-check: DRIFT. Cites SOP-400 v5.0, but the source is v5.1
+  ! 41-cancel-submit: DRIFT. Cites SOP-400 v5.0, but the source is v5.1

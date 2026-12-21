@@ -1,5 +1,8 @@
 # Stage 30-address-capture: Collect and validate a saved address
 
+## Mode
+multi-turn
+
 ## Inputs
 | Layer | File/Location | Section/Scope | Why |
 |---|---|---|---|

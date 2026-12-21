@@ -1,0 +1,2 @@
+        0 rule(s) not loaded by any stage
+check   0 problem(s)  ->  icm/_build/trace-report.md

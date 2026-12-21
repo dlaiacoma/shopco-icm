@@ -42,8 +42,10 @@ Start-Sleep -Seconds 3
 Start-Process powershell -ArgumentList "-ExecutionPolicy", "Bypass", "-NoExit", "-Command",
   "`$Host.UI.RawUI.WindowTitle='ShopCo ICM agent'; Set-Location '$root\agent'; ${modelLine}npm.cmd start"
 Start-Process powershell -ArgumentList "-ExecutionPolicy", "Bypass", "-NoExit", "-Command",
+  "`$Host.UI.RawUI.WindowTitle='ShopCo RAG agent (LangGraph)'; Set-Location '$root'; ${modelLine}& '$python' -m rag.server"
+Start-Process powershell -ArgumentList "-ExecutionPolicy", "Bypass", "-NoExit", "-Command",
   "`$Host.UI.RawUI.WindowTitle='ShopCo UI'; Set-Location '$root\ui'; npm.cmd run dev"
 
-Write-Host "Started 3 windows: services (8001-8004), agent (8787), UI (5173). Close them to stop." -ForegroundColor Green
+Write-Host "Started 4 windows: services (8001-8004), ICM agent (8787), RAG agent (8788), UI (5173). Close them to stop." -ForegroundColor Green
 Start-Sleep -Seconds 6
 Start-Process "http://localhost:5173"

@@ -1,7 +1,11 @@
 # Stage 00-intake: Understand the request and route it
 
-> **Router only.** This stage has no data tools on purpose (CR-0002). It can't look up orders, so it can't answer
-> order questions. Its only job is to work out what the customer wants and hand off to the right pipeline.
+> **Router only.** This stage has no data tools on purpose (CR-0002), and it can't reply in plain text (CR-0004).
+> Every response either routes (`complete_stage`) or explains why it can't (`ask_customer`). The runtime rejects
+> `ask_customer` for any message about an order or address.
+
+## Mode
+router
 
 ## Inputs
 | Layer | File/Location | Section/Scope | Why |
@@ -22,11 +26,12 @@
    - Put an order number, if they gave one, in `order_id`.
    - Put the customer's own words about which order they mean ("running shoes", "the jacket order", "my last order") in `order_hint`. The pipeline stage will find the order (SOP-200 §4.1).
    - Open/active/pending orders, with no single order, go to `10-order-status` with `order_id: null`.
-3. Stay in intake (reply without routing) **only** to:
-   - greet and ask what they need, when the message has no request ("hi");
-   - answer out-of-scope requests per CLAUDE.md rule 6;
-   - route "that's all / thanks, bye" to `90-wrapup`.
-4. When you greet, use the customer's first name once, briefly, in the same response as routing.
+3. Pick the pipeline from the routing table in CONTEXT.md. **"Where is my …" (an order, a package or a product) goes to `20-tracking`.** It reports status itself when nothing has shipped. "What's the status" and open/active orders go to `10-order-status`.
+4. Use `ask_customer` (not plain text) **only** for:
+   - `no_request`: a greeting with no request ("hi"). Greet by first name and ask what they need;
+   - `out_of_scope`: per CLAUDE.md rule 6;
+   - `too_vague_to_route`: "I have a problem" with no clue what it's about.
+5. "That's all / thanks, bye" routes to `90-wrapup`.
 
 ## Outputs
 | Artifact | Location | Format |
@@ -47,4 +52,4 @@
 |---|---|---|
 | SOP-010 | 3.0 | 4.1, 3 |
 | SOP-200 | 3.6 | 3.6, 4.1 |
-| GUIDE-500 | 1.7 | 2.1-2.2 |
+| GUIDE-500 | 1.8 | 2.1-2.2 |

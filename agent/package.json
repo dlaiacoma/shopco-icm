@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "smoke": "tsx test/smoke.ts",
     "eval": "tsx test/eval.ts",
-    "repro": "tsx test/repro-cr0001.ts"
+    "repro": "tsx test/repro-cr0001.ts",
+    "test:guards": "tsx test/guards.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.22.0",

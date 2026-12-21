@@ -161,13 +161,17 @@ module.exports = [
     ],
   },
   {
-    id: "SOP-400", version: "5.0", title: "Order Cancellation",
+    id: "SOP-400", version: "5.1", title: "Order Cancellation",
+    history: [
+      { v: "5.1", date: "2026-12-19", change: "CR-0006: Gold members may cancel PACKED orders until they ship (§3, §4.6)" },
+      { v: "5.0", date: EFFECTIVE, change: "Annual review; endpoints updated to current service APIs" },
+    ],
     sections: [
-      { h: "1. Purpose", p: ["Cancel orders that have not yet been packed, and set the right expectations when cancellation is no longer possible."] },
+      { h: "1. Purpose", p: ["Cancel orders that have not yet been packed (or, for Gold members, not yet shipped), and set the right expectations when cancellation is no longer possible."] },
       { h: "2. Scope", p: ["Full-order cancellation. To reduce quantities or remove single items, follow SOP-410 §6."] },
       { h: "3. Eligibility", table: [["Order status", "Can cancel?", "If not, offer"],
         ["PLACED", "Yes", ""], ["PROCESSING", "Yes", ""],
-        ["PACKED", "No", "Refuse the delivery or return it once received (Returns policy)"],
+        ["PACKED", "Gold members: Yes (§4.6). Others: No", "Others: refuse the delivery or return it once received (Returns policy)"],
         ["SHIPPED / OUT_FOR_DELIVERY", "No", "Refuse the delivery or return it once received"],
         ["DELIVERED", "No", "Return per Returns policy"],
         ["CANCELLED", "Already cancelled", "Confirm the cancellation"]] },
@@ -177,6 +181,7 @@ module.exports = [
         "4.3 Read the order back (number, items, total) and get an explicit yes before cancelling. A cancellation cannot be undone.",
         "4.4 If the customer only wants to change something (size, quantity, address), offer a modification (SOP-410) before cancelling.",
         "4.5 Refund timing: the payment authorization is released immediately. Depending on the bank, the pending charge disappears within 3 to 5 business days.",
+        "4.6 Gold members may cancel an order up until it ships, including while it is PACKED. Standard and Silver members can cancel only while it is PLACED or PROCESSING. The eligibility check applies the customer's tier automatically.",
       ]},
       { h: "5. Procedure", steps: [
         "5.1 Identify the order (SOP-200 §4.1).",
@@ -232,14 +237,15 @@ module.exports = [
     ],
   },
   {
-    id: "GUIDE-500", version: "1.7", title: "Order Lifecycle and Status Reference", kind: "Guide",
+    id: "GUIDE-500", version: "1.8", title: "Order Lifecycle and Status Reference", kind: "Guide",
     history: [
+      { v: "1.8", date: "2026-12-19", change: "CR-0006: PACKED orders can be cancelled by Gold members (§3)" },
       { v: "1.7", date: "2026-12-17", change: "CR-0001: defined open and closed orders (§2.1, §2.2)" },
       { v: "1.6", date: EFFECTIVE, change: "Annual review; endpoints updated to current service APIs" },
     ],
     sections: [
       { h: "1. Purpose", p: ["A reference for what each order status means, how long it usually lasts, and what the customer can still do."] },
-      { h: "2. Lifecycle", p: ["PLACED → PROCESSING → PACKED → SHIPPED → OUT_FOR_DELIVERY → DELIVERED. An order can move to CANCELLED from PLACED or PROCESSING."],
+      { h: "2. Lifecycle", p: ["PLACED → PROCESSING → PACKED → SHIPPED → OUT_FOR_DELIVERY → DELIVERED. An order can move to CANCELLED from PLACED or PROCESSING, and for Gold members also from PACKED (SOP-400 §4.6)."],
         bullets: [
           "2.1 An open order is any order that is not DELIVERED or CANCELLED: PLACED, PROCESSING, PACKED, SHIPPED and OUT_FOR_DELIVERY. Customers may call these active, current, pending, in-progress or \"on the way\" orders. An order that is out for delivery is open.",
           "2.2 A closed order is DELIVERED or CANCELLED. Only mention closed orders when the customer asks about past or all orders.",
@@ -247,7 +253,7 @@ module.exports = [
       { h: "3. Status reference", table: [["Status", "Say to the customer", "Typical duration", "Customer can still"],
         ["PLACED", "We've received your order.", "Up to 1 day", "Cancel, change address, change quantities"],
         ["PROCESSING", "Your order is being prepared at our warehouse.", "1–2 days", "Cancel, change address"],
-        ["PACKED", "Your order is packed and waiting for the carrier.", "Same or next day", "Nothing (refuse or return on delivery)"],
+        ["PACKED", "Your order is packed and waiting for the carrier.", "Same or next day", "Gold members: cancel. Others: nothing (refuse or return on delivery)"],
         ["SHIPPED", "Your order is on its way with the carrier.", "Standard 3–5 business days; Expedited 2", "Track it"],
         ["OUT_FOR_DELIVERY", "It's on the delivery truck today.", "Same day", "Track it"],
         ["DELIVERED", "The carrier shows it as delivered.", "—", "Return within 30 days"],
