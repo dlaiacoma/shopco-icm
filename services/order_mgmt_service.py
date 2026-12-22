@@ -17,7 +17,7 @@ from services.seed import totals
 
 app = create_app("Order Management Service", "Cancel orders, change shipping address and item quantities.", version="1.1.0")
 
-ADDRESS_SVC = os.environ.get("ADDRESS_SVC_URL", "http://localhost:8001")
+ADDRESS_SVC = os.environ.get("ADDRESS_SVC_URL", "http://127.0.0.1:8001")
 
 CANCELLABLE = {"PLACED", "PROCESSING"}
 GOLD_CANCELLABLE = CANCELLABLE | {"PACKED"}  # CR-0006: Gold members can cancel until the order ships

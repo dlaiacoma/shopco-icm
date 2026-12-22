@@ -32,7 +32,7 @@ export interface TurnResult {
 }
 
 export type LLM = (req: { system: string; messages: Anthropic.MessageParam[]; tools: Anthropic.Tool[]; toolChoice?: "any" })
-  => Promise<{ content: Anthropic.ContentBlock[]; usage?: { input_tokens: number; output_tokens: number } }>;
+  => Promise<{ content: Anthropic.ContentBlock[]; usage?: { input_tokens: number; output_tokens: number; load_ms?: number; truncated?: boolean } }>;
 
 const sessions = new Map<string, Session>();
 const stageKey = (s: Session) => `${s.stage}#${s.visit}`;
@@ -175,6 +175,10 @@ export async function turn(s: Session, llm: LLM, userText: string, opts: { event
   const retried = { router: false, grounding: false };
   // Router enforcement applies to a fresh customer message that starts in the router. Returning to intake
   // mid-turn after a pipeline finishes ("Anything else?") is a normal close, not a skipped route.
+  // CR-0009: `answered` = the customer has a reply based on lookups they made this visit. `done` = single-turn stages finished this turn.
+  let answered = false;
+  let earlyFinishes = 0;
+  const done = new Set<string>();
   let routerEnforced = s.guards && !opts.event && loadStage(s.stage).mode === "router";
   const correct = (kind: "router" | "grounding", note: string) => {
     retried[kind] = true;
@@ -214,6 +218,10 @@ export async function turn(s: Session, llm: LLM, userText: string, opts: { event
         "now for this question, then answer from the result.");
       continue;
     }
+    // CR-0009: lookups called in this same response haven't been seen by the model yet, so only earlier ones count.
+    const seenLookups = new Set(s.visitLookups);
+    const callsLookup = uses.some((u) => stage.tools.includes(u.name));
+    if (texts.length && !callsLookup && (!stage.requiredLookups.length || stage.requiredLookups.some((t) => seenLookups.has(t)))) answered = true;
     for (const t of texts) {
       replies.push(t);
       appendTranscript(s, "assistant", t);
@@ -233,11 +241,21 @@ export async function turn(s: Session, llm: LLM, userText: string, opts: { event
       let result: unknown;
       if (u.name === "complete_stage") {
         const next = String(input.next_stage);
+        const unseen = callsLookup && stage.requiredLookups.length > 0 && !stage.requiredLookups.some((t) => seenLookups.has(t));
+        const unanswered = stage.mode === "single-turn" && next === "00-intake" && !answered;
         if (!stage.next.includes(next)) result = { error: `next_stage must be one of ${stage.next.join(", ")}` };
+        else if (s.guards && (unseen || unanswered)) {
+          earlyFinishes++;
+          log("premature_finish", { reason: unseen ? "lookup_not_read" : "customer_not_answered", text: JSON.stringify(input.output ?? {}).slice(0, 200) });
+          result = { error: "Not finished yet, and this output was NOT saved. " +
+            (callsLookup ? "You called complete_stage before reading the lookup results in this message. Use those results, not guesses. " : "") +
+            (stage.mode === "single-turn" ? "Now answer the customer's question in plain text from the lookup results." : "Continue the stage from those results.") };
+        }
         else {
           writeOutput(s, stageAtCall, input.output);
           s.completed.push({ stage: stageAtCall, at: now() });
           nextStage = next;
+          if (stage.mode === "single-turn") done.add(stageAtCall);
           log("complete_stage", { from: stageAtCall, to: next, output: input.output });
           result = { ok: true, saved: `runs/${s.id}/${stageAtCall}/output.json`, now_in_stage: next,
             note: "The next stage's contract and inputs are now loaded. Continue there." };
@@ -275,11 +293,26 @@ export async function turn(s: Session, llm: LLM, userText: string, opts: { event
       results.push({ type: "tool_result", tool_use_id: u.id, content: JSON.stringify(result).slice(0, 8000) });
     }
     s.messages.push({ role: "user", content: results, stage: keyAtCall });
-    if (nextStage) { s.stage = nextStage; s.visit++; s.visitLookups = new Set(); routerEnforced = false; }
+    // CR-0009: going back into a single-turn stage that already finished this turn is a loop, so end the turn instead.
+    if (s.guards && nextStage && done.has(nextStage)) {
+      log("loop_stopped", { at: nextStage });
+      s.stage = "00-intake"; s.visit++; s.visitLookups = new Set();
+      break;
+    }
+    if (nextStage) { s.stage = nextStage; s.visit++; s.visitLookups = new Set(); answered = false; routerEnforced = false; }
+    if (earlyFinishes >= 3) break; // it isn't going to answer: stop here and send the fallback
     if (proposed || asked) break; // wait for the human click / the customer's answer
   }
-  persist(s);
   const pending = s.proposals.find((p) => p.status === "pending") ?? null;
+  // CR-0009: the customer never gets a blank reply, whatever went wrong above.
+  if (s.guards && !replies.length && !pending) {
+    const text = "Sorry, I couldn't finish looking into that. Could you ask me again, with the order number if you have it? " +
+      "You can also reach Customer Care at 1-800-555-0199.";
+    log("no_reply", { text });
+    replies.push(text); appendTranscript(s, "assistant", text); log("reply", { text, via: "fallback" });
+    s.messages.push({ role: "assistant", content: [{ type: "text", text }], stage: stageKey(s) });
+  }
+  persist(s);
   return { replies, stage: s.stage, pending, trace, completed: s.completed,
     context: s.lastContext.map(({ layer, file, scope, tokens, missing }) => ({ layer, file, scope, tokens, missing })) };
 }

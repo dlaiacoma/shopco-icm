@@ -206,7 +206,7 @@ export default function AssistantPage({ customer, system = "icm" }: { customer: 
               {t.type === "route_fallback" && <>⚠ supervisor didn't call route (fallback)</>}
               {t.type === "retrieval" && <>🔎 retrieved {(t.chunks as { id: string }[]).map((c) => c.id).join(", ")}</>}
               {t.type === "action_executed" && <>✅ {String(t.action)} executed after Confirm</>}
-              {["router_violation", "grounding_violation", "ask_rejected", "auto_close"].includes(t.type) && <>🛡 {t.type}</>}
+              {["router_violation", "grounding_violation", "ask_rejected", "auto_close", "premature_finish", "loop_stopped", "no_reply"].includes(t.type) && <>🛡 {t.type}</>}
             </li>
           ))}</ol>
         </section>

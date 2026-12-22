@@ -74,7 +74,7 @@ flowchart TB
 | **Live data** | None by default (static documents) | Read tools on the real services, scoped to the signed-in customer |
 | **Taking actions** | Not supported without adding tools | Write actions compiled from OpenAPI. The model proposes, a human confirms, the server executes |
 | **Multi-step procedures** | Everything in one prompt. The model has to keep the steps straight itself | Numbered stages with exits, outputs and per-stage tools |
-| **Context size** | top-k × chunk size, often 3-8k tokens | ~1.7-2.6k tokens per stage in this project |
+| **Context size** | top-k × chunk size, often 3-8k tokens | ~3-4k input tokens per model call in this project, counting tool definitions and history (~1.7-2.6k of it is stage files). A simple order question takes about three calls |
 | **"Why did it say that?"** | Inspect which chunks scored highest for that wording | The run trace names the stage, files, sections, tool calls and outputs |
 | **Compliance traceability** | Hard to prove a rule was in context | Every stage cites SOP + version + sections. `check` proves coverage and flags drift |
 | **Updating knowledge** | Re-index the changed documents | Change the SOP → recompile → `check` flags every affected stage → review → ship |

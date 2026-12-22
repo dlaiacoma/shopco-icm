@@ -1,25 +1,34 @@
-// Model providers. The runtime speaks Anthropic's message format; the local adapter translates
-// to/from the OpenAI-compatible chat API that Ollama, LM Studio, llama.cpp server and vLLM expose.
+// Model providers. The runtime speaks Anthropic's message format; the local adapters translate it.
 //
 //   LLM_PROVIDER=anthropic   (default if ANTHROPIC_API_KEY is set)  model: ANTHROPIC_MODEL
-//   LLM_PROVIDER=local       (default otherwise)                   model: LOCAL_MODEL, url: LOCAL_LLM_URL
+//   LLM_PROVIDER=local       (default otherwise)                   model: LOCAL_MODEL
+//     Ollama (default): its native /api/chat, because only that accepts a context size (LOCAL_NUM_CTX).
+//       The size must equal the RAG agent's, or Ollama reloads the model whenever the two alternate (CR-0008).
+//     Anything else (LM Studio, llama.cpp, vLLM): set LOCAL_LLM_URL to its OpenAI-compatible .../v1 address.
 import Anthropic from "@anthropic-ai/sdk";
 import type { LLM } from "./runtime.js";
 
 export const PROVIDER = process.env.LLM_PROVIDER ?? (process.env.ANTHROPIC_API_KEY ? "anthropic" : "local");
-const LOCAL_URL = (process.env.LOCAL_LLM_URL ?? "http://localhost:11434/v1").replace(/\/$/, ""); // Ollama default
+// 127.0.0.1, not localhost: on Windows "localhost" can try IPv6 first and stall (CR-0008).
+const LOCAL_URL = (process.env.LOCAL_LLM_URL ?? process.env.OLLAMA_URL ?? "http://127.0.0.1:11434").replace(/\/$/, "");
+const LOCAL_API = process.env.LOCAL_LLM_API ?? (/:11434(\/v1)?$/.test(LOCAL_URL) ? "ollama" : "openai");
+export const NUM_CTX = Number(process.env.LOCAL_NUM_CTX ?? 8192);
+const KEEP_ALIVE = process.env.LOCAL_KEEP_ALIVE ?? "30m";
+const MAX_OUTPUT = 1200;
+export const LOCAL_INFO = LOCAL_API === "ollama" ? `${LOCAL_URL} (Ollama, context ${NUM_CTX})` : `${LOCAL_URL} (OpenAI-compatible)`;
 export const MODEL = PROVIDER === "anthropic"
   ? process.env.ANTHROPIC_MODEL ?? "claude-sonnet-5-5"
   : process.env.LOCAL_MODEL ?? "qwen2.5:14b";
 
 export function makeLLM(): LLM {
-  return PROVIDER === "anthropic" ? anthropicLLM() : localLLM();
+  if (PROVIDER === "anthropic") return anthropicLLM();
+  return LOCAL_API === "ollama" ? ollamaLLM() : localLLM();
 }
 
 export function anthropicLLM(): LLM {
   const client = new Anthropic(); // reads ANTHROPIC_API_KEY
   return async ({ system, messages, tools, toolChoice }) => {
-    const res = await client.messages.create({ model: MODEL, max_tokens: 1200, system, messages, tools,
+    const res = await client.messages.create({ model: MODEL, max_tokens: MAX_OUTPUT, system, messages, tools,
       ...(toolChoice ? { tool_choice: { type: toolChoice } } : {}) });
     return { content: res.content, usage: { input_tokens: res.usage.input_tokens, output_tokens: res.usage.output_tokens } };
   };
@@ -66,6 +75,35 @@ export function fromOpenAI(msg: { content?: string | null; tool_calls?: { id?: s
   return content;
 }
 
+/** Ollama doesn't report a cut-off prompt, it only logs it (CR-0008). Two signs of it:
+ *  - it read far fewer tokens than we sent (chars/4 is a low estimate, so normal calls don't trip this), or
+ *  - prompt + reply filled the window, so it dropped old context while writing the reply. */
+export const looksTruncated = (charsSent: number, tokensRead: number, tokensWritten = 0, window = Infinity) =>
+  tokensRead > 0 && (tokensRead < 0.7 * (charsSent / 4) || tokensRead + tokensWritten >= window);
+
+/** Ollama's native chat API. Same message shape as OpenAI's, except tool arguments are objects. */
+export function ollamaLLM(url = LOCAL_URL.replace(/\/v1$/, "")): LLM {
+  return async ({ system, messages, tools }) => {
+    const msgs = toOpenAI(system, messages).map((m) =>
+      m.role === "assistant" ? { role: m.role, content: m.content ?? "",
+        ...(m.tool_calls ? { tool_calls: m.tool_calls.map((c) => ({ function: { name: c.function.name, arguments: JSON.parse(c.function.arguments) } })) } : {}) }
+      : m.role === "tool" ? { role: m.role, content: m.content } : m);
+    const toolDefs = tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.input_schema } }));
+    const res = await fetch(`${url}/api/chat`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ model: MODEL, stream: false, keep_alive: KEEP_ALIVE, messages: msgs, tools: toolDefs,
+        options: { temperature: 0.2, num_ctx: NUM_CTX, num_predict: MAX_OUTPUT } }),
+    }).catch(() => { throw new Error(`Can't reach the local model at ${url}. Is Ollama running (tray app or 'ollama serve')?`); });
+    if (!res.ok) throw new Error(`Local model error ${res.status} at ${url}: ${(await res.text()).slice(0, 300)}`);
+    const d = await res.json();
+    const input = d.prompt_eval_count ?? 0;
+    const truncated = looksTruncated(JSON.stringify(msgs).length + JSON.stringify(toolDefs).length, input, d.eval_count ?? 0, NUM_CTX);
+    if (truncated) console.warn(`  ! The prompt didn't fit the context window (${input} tokens read, window ${NUM_CTX}). Raise LOCAL_NUM_CTX for both agents.`);
+    return { content: fromOpenAI(d.message ?? {}),
+      usage: { input_tokens: input, output_tokens: d.eval_count ?? 0, load_ms: Math.round((d.load_duration ?? 0) / 1e6), ...(truncated ? { truncated } : {}) } };
+  };
+}
+
 // Local servers differ in tool_choice support, so router enforcement for local models relies on the runtime's
 // corrective retry (runtime.ts, CR-0004) instead.
 export function localLLM(): LLM {
@@ -74,11 +112,11 @@ export function localLLM(): LLM {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${process.env.LOCAL_LLM_KEY ?? "local"}` },
       body: JSON.stringify({
-        model: MODEL, temperature: 0.2, max_tokens: 1200,
+        model: MODEL, temperature: 0.2, max_tokens: MAX_OUTPUT,
         messages: toOpenAI(system, messages),
         tools: tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.input_schema } })),
       }),
-    }).catch(() => { throw new Error(`Can't reach the local model at ${LOCAL_URL}. Is Ollama running (tray app or 'ollama serve')?`); });
+    }).catch(() => { throw new Error(`Can't reach the local model at ${LOCAL_URL}. Is that server running?`); });
     if (!res.ok) throw new Error(`Local model error ${res.status} at ${LOCAL_URL}: ${(await res.text()).slice(0, 300)}`);
     const data = await res.json();
     return { content: fromOpenAI(data.choices[0].message),

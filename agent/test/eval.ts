@@ -14,8 +14,8 @@ const ROOT = path.resolve(import.meta.dirname, "..", "..");
 const CASES = path.join(ROOT, "improve", "evals", "cases");
 const RESULTS = path.join(ROOT, "improve", "evals", "results");
 const BENCH = path.join(ROOT, "improve", "benchmarks");
-const ADDRESS = process.env.ADDRESS_SVC_URL ?? "http://localhost:8001";
-const RAG_URL = process.env.RAG_URL ?? "http://localhost:8788/rag";
+const ADDRESS = process.env.ADDRESS_SVC_URL ?? "http://127.0.0.1:8001";
+const RAG_URL = process.env.RAG_URL ?? "http://127.0.0.1:8788/rag";
 
 interface Case {
   id: string; origin: string; customer_id: string; messages: string[];
@@ -30,7 +30,7 @@ interface Case {
     require_tool_on_turn?: { turn: number; any: string[] }[];  // e.g. a follow-up must trigger a fresh lookup
   };
 }
-type Trace = { type: string; name?: unknown; ok?: unknown; input?: unknown; usage?: { input_tokens?: number } | null }[];
+type Trace = { type: string; name?: unknown; ok?: unknown; input?: unknown; usage?: { input_tokens?: number; load_ms?: number; truncated?: boolean } | null }[];
 interface Turn { replies: string[]; trace: Trace; pending: { action: string } | null }
 interface Driver { send(text: string): Promise<Turn>; stage(): string; visited(): string[]; runId(): string }
 
@@ -72,7 +72,7 @@ export async function runCase(c: Case, llm: LLM, opts: { guards?: boolean; syste
   const d = system === "icm" ? await icmDriver(c.customer_id, llm, opts.guards ?? true) : await ragDriver(c.customer_id);
   const st = (x: string) => (system === "rag" ? RAG_STAGE[x] ?? x : x);
   const failures: string[] = [];
-  const m = { turns: 0, ms: [] as number[], llm_calls: 0, input_tokens: 0, tool_calls: 0, corrections: 0 };
+  const m = { turns: 0, ms: [] as number[], llm_calls: 0, input_tokens: 0, tool_calls: 0, corrections: 0, load_ms: 0, truncated: 0 };
   let final = "";
   let pendingAction: string | null = null;
   for (let i = 0; i < c.messages.length; i++) {
@@ -80,10 +80,11 @@ export async function runCase(c: Case, llm: LLM, opts: { guards?: boolean; syste
     const r = await d.send(c.messages[i]);
     m.turns++; m.ms.push(Date.now() - t0);
     for (const t of r.trace) {
-      if (t.type === "llm") { m.llm_calls++; m.input_tokens += t.usage?.input_tokens ?? 0; }
+      if (t.type === "llm") { m.llm_calls++; m.input_tokens += t.usage?.input_tokens ?? 0;
+        m.load_ms += t.usage?.load_ms ?? 0; if (t.usage?.truncated) m.truncated++; }
       if (t.type === "tool") m.tool_calls++;
       // ICM runtime guard corrections and RAG router fallbacks: how often the model needed rescuing
-      if (["router_violation", "grounding_violation", "ask_rejected", "route_fallback"].includes(t.type)) m.corrections++;
+      if (["router_violation", "grounding_violation", "ask_rejected", "route_fallback", "premature_finish", "loop_stopped", "no_reply"].includes(t.type)) m.corrections++;
     }
     for (const req of c.expect.require_tool_on_turn ?? []) {
       if (req.turn !== i + 1) continue;
@@ -139,7 +140,7 @@ if (isMain) {
     const rs = [];
     for (let k = 0; k < runs; k++) {
       try { rs.push(await runCase(c, llm, { system })); }
-      catch (e) { rs.push({ id: c.id, pass: false, failures: [`error: ${(e as Error).message}`], final: "", run: "", metrics: { turns: 0, ms: [], llm_calls: 0, input_tokens: 0, tool_calls: 0, corrections: 0 } }); }
+      catch (e) { rs.push({ id: c.id, pass: false, failures: [`error: ${(e as Error).message}`], final: "", run: "", metrics: { turns: 0, ms: [], llm_calls: 0, input_tokens: 0, tool_calls: 0, corrections: 0, load_ms: 0, truncated: 0 } }); }
     }
     results.push(rs);
     const ok = rs.filter((r) => r.pass).length;
@@ -158,6 +159,8 @@ if (isMain) {
     llm_calls_per_turn: +(all.reduce((a, r) => a + r.metrics.llm_calls, 0) / turns).toFixed(2),
     input_tokens_per_turn: Math.round(all.reduce((a, r) => a + r.metrics.input_tokens, 0) / turns),
     tool_calls_per_turn: +(all.reduce((a, r) => a + r.metrics.tool_calls, 0) / turns).toFixed(2),
+    model_load_ms_per_turn: Math.round(all.reduce((a, r) => a + r.metrics.load_ms, 0) / turns), // should be near 0 after the first call
+    truncated_calls: all.reduce((a, r) => a + r.metrics.truncated, 0),                          // must be 0 for a valid run
     corrections_per_100_turns: +((all.reduce((a, r) => a + r.metrics.corrections, 0) / turns) * 100).toFixed(1),
     per_case: results.map((rs) => ({ id: rs[0].id, passed: rs.filter((r) => r.pass).length, runs: rs.length,
       failures: [...new Set(rs.flatMap((r) => r.failures))], runs_dirs: rs.map((r) => r.run) })),

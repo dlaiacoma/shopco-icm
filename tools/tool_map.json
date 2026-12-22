@@ -1,10 +1,10 @@
 {
   "_comment": "Curates which service operations become ICM tools. 'read' ops become agent tools; 'write' ops become human-confirmed actions the model can only PROPOSE. Ops not listed here are not exposed to the assistant at all. 'inject' params are filled by the runtime from the signed-in session, never by the model.",
   "services": {
-    "address": {"module": "services.address_service", "base_url_env": "ADDRESS_SVC_URL", "default_url": "http://localhost:8001"},
-    "order-status": {"module": "services.order_status_service", "base_url_env": "ORDER_STATUS_SVC_URL", "default_url": "http://localhost:8002"},
-    "tracking": {"module": "services.tracking_service", "base_url_env": "TRACKING_SVC_URL", "default_url": "http://localhost:8003"},
-    "order-mgmt": {"module": "services.order_mgmt_service", "base_url_env": "ORDER_MGMT_SVC_URL", "default_url": "http://localhost:8004"}
+    "address": {"module": "services.address_service", "base_url_env": "ADDRESS_SVC_URL", "default_url": "http://127.0.0.1:8001"},
+    "order-status": {"module": "services.order_status_service", "base_url_env": "ORDER_STATUS_SVC_URL", "default_url": "http://127.0.0.1:8002"},
+    "tracking": {"module": "services.tracking_service", "base_url_env": "TRACKING_SVC_URL", "default_url": "http://127.0.0.1:8003"},
+    "order-mgmt": {"module": "services.order_mgmt_service", "base_url_env": "ORDER_MGMT_SVC_URL", "default_url": "http://127.0.0.1:8004"}
   },
   "tools": [
     {"name": "get_customer_profile", "service": "address", "op": "GET /customers/{cid}", "inject": {"cid": "customer_id"}},

@@ -68,4 +68,50 @@ const types = (r: { trace: { type: string }[] }) => r.trace.map((t) => t.type);
   assert.ok(r.replies.join(" ").includes("SO-240301") && !r.replies.join(" ").includes("only active order"));
   console.log("ok 3  follow-up re-routed (auto_close) and forced to look up (grounding) → both orders");
 }
+
+// 4) CR-0009: "Why is it late though?", the live loop. The model called a lookup AND complete_stage in one response, so the
+//    customer got a blank reply after 12 model calls. Now the finish is rejected and the model answers from the result.
+const route = (stage: string) => () => [use("complete_stage", { output: { requests: ["x"], queue: [stage], order_id: "SO-240205", order_hint: null, notes: "" }, next_stage: stage })];
+{
+  const s = createSession(await customer("C-1003"));
+  const r = await turn(s, scripted([
+    route("20-tracking"),
+    () => [use("get_shipments", { order_id: "SO-240205" }), use("complete_stage", { output: { order_id: "SO-240205", tracking_number: "1Z9999999999999999" }, next_stage: "00-intake" })],
+    (q) => { assert.equal(stageOf(q), "20-tracking"); assert.match(lastUser(q), /Weather delay/); assert.match(lastUser(q), /NOT saved/);
+             return [text("A weather delay held it up. It's now due on the updated date.")]; },
+  ]), "Why is my sleeping pad late?");
+  assert.deepEqual(r.replies, ["A weather delay held it up. It's now due on the updated date."]);
+  assert.equal(types(r).filter((t) => t === "premature_finish").length, 1);
+  assert.equal(types(r).filter((t) => t === "llm").length, 3);
+  console.log("ok 4  finishing before reading the lookup → rejected → answered in 3 model calls (was 12 and a blank reply)");
+}
+
+// 5) CR-0009: finishing with no answer is rejected too; if the model never answers, the customer still gets a message
+{
+  const s = createSession(await customer("C-1003"));
+  const finish = () => [use("complete_stage", { output: {}, next_stage: "00-intake" })];
+  const r = await turn(s, scripted([route("20-tracking"), () => [use("get_shipments", { order_id: "SO-240205" })], ...Array(10).fill(finish)]), "Why is it late?");
+  assert.equal(r.replies.length, 1); assert.match(r.replies[0], /1-800-555-0199/); assert.ok(types(r).includes("no_reply"));
+  assert.equal(types(r).filter((t) => t === "llm").length, 5, "gives up after 3 tries");
+  console.log("ok 5  a model that never answers → fallback message, never a blank reply");
+}
+
+// 6) CR-0009: answered, finished, then routed back to the same stage in the same turn → stopped. Hand-offs still work.
+{
+  const s = createSession(await customer("C-1003"));
+  const r = await turn(s, scripted([
+    route("20-tracking"), () => [use("get_shipments", { order_id: "SO-240205" })],
+    () => [text("Weather delay."), use("complete_stage", { output: { order_id: "SO-240205" }, next_stage: "00-intake" })],
+    route("20-tracking"),
+  ]), "Why is it late?");
+  assert.deepEqual(r.replies, ["Weather delay."]); assert.ok(types(r).includes("loop_stopped")); assert.equal(r.stage, "00-intake");
+  const h = createSession(await customer("C-1001"));
+  const r2 = await turn(h, scripted([
+    route("10-order-status"), () => [use("list_orders", { open: true })],
+    () => [use("complete_stage", { output: { order_id: "SO-240190" }, next_stage: "20-tracking" })],
+    () => [use("get_shipments", { order_id: "SO-240190" })], () => [text("It's on its way.")],
+  ]), "status of my shoes, and where are they?");
+  assert.equal(r2.stage, "20-tracking"); assert.ok(!types(r2).includes("premature_finish"));
+  console.log("ok 6  repeat visit → loop stopped; a normal hand-off between stages is untouched");
+}
 console.log("GUARD TESTS PASSED");

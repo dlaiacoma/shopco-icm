@@ -91,6 +91,9 @@ Scope syntax the loader understands: `all`, `§3` (a whole section), `§4.2`, `�
 |---|---|---|
 | Router mode | Fresh customer message in a `router` stage answered with plain text | Held back, `router_violation`, one corrective retry (+ `tool_choice: any` with Claude) |
 | `ask_customer` backstop | Router tries to ask instead of route, on a message with an order number or order words | Rejected, `ask_rejected` |
+| Finish early | `complete_stage` before the model has read its lookup results, or before a single-turn stage has answered the customer (CR-0009) | Rejected, `premature_finish`, and the output isn't saved |
+| Loop stop | A single-turn stage is entered again after finishing in the same turn (CR-0009) | Turn ends, `loop_stopped` |
+| No blank replies | A turn ends with no text and no confirmation card (CR-0009) | A fixed apology is sent, `no_reply` |
 | Grounding | Text-only reply in a stage with `Required lookups` and none succeeded this visit | Held back, `grounding_violation`, one corrective retry |
 | Single-turn | Next customer message after a `single-turn` stage answered | `auto_close` back to `00-intake` |
 

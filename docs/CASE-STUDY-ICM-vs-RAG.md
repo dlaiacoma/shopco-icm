@@ -106,3 +106,7 @@ Paste the `compare_bench.py` table into [CR-0006 §6](../improve/change-requests
 - Distractor corpus (80 / 800 documents, plus old SOP versions) for the knowledge-scale test
 - Groundedness scoring (claims vs tool results) in the eval harness
 - A RAG improvement round driven by RAG's own live failures (the mirror of rounds 1-3)
+
+## Round 6: making the comparison fair (CR-0008)
+
+The first benchmark was partly measuring the setup, not the architectures. RAG asked Ollama for a 16,384-token window and ICM for none (so 4,096), which made Ollama reload the model 19 times in one day and cut ICM's prompt. **Timings and ICM answers recorded before CR-0008 shouldn't be compared with later runs.** Details: [CR-0008](../improve/change-requests/CR-0008/CHANGE-REQUEST.md).

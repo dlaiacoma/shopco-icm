@@ -48,11 +48,6 @@ if (Get-Command ollama -ErrorAction SilentlyContinue) { ollama pull nomic-embed-
 & $python -m rag.ingest
 
 if (Get-Command ollama -ErrorAction SilentlyContinue) {
-  $ctx = [Environment]::GetEnvironmentVariable("OLLAMA_CONTEXT_LENGTH", "User")
-  if (-not $ctx) {
-    setx OLLAMA_CONTEXT_LENGTH 16384 | Out-Null
-    Write-Host "`nSet OLLAMA_CONTEXT_LENGTH=16384 for your user. Quit Ollama from the tray and start it again so it takes effect." -ForegroundColor Yellow
-  }
   $models = (ollama list 2>&1 | Out-String)
   if ($models -notmatch "qwen2\.5") {
     Write-Host "No Qwen model found. Pull one:  ollama pull qwen2.5:14b   (or qwen2.5:7b for GPUs under 16 GB)" -ForegroundColor Yellow

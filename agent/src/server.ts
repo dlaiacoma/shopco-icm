@@ -3,13 +3,14 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import express from "express";
 import { ICM_ROOT, readIcmFile, stageIds } from "./icm.js";
-import { MODEL, PROVIDER, makeLLM } from "./llm.js";
+import { LOCAL_INFO, MODEL, PROVIDER, makeLLM } from "./llm.js";
+import { currentRun, listRuns, readRun, startRun, stopRun, withSummary } from "./bench.js";
 import { createSession, getSession, recordFeedback, resolveAction, runFiles, turn, type LLM } from "./runtime.js";
 
 export function buildApp(llm: LLM) {
 const app = express();
 app.use(express.json());
-const ADDRESS = process.env.ADDRESS_SVC_URL ?? "http://localhost:8001";
+const ADDRESS = process.env.ADDRESS_SVC_URL ?? "http://127.0.0.1:8001";
 
 const wrap = (fn: express.RequestHandler): express.RequestHandler => async (req, res, next) => {
   try { await fn(req, res, next); } catch (e) {
@@ -68,6 +69,18 @@ app.get("/agent/icm/file", wrap(async (req, res) => {
   res.type("text/plain").send(readIcmFile(String(req.query.path ?? "")));
 }));
 
+// Benchmark tab: the 10-question test set, run against both agents one at a time (bench.ts).
+app.get("/agent/bench", wrap(async (_req, res) => {
+  const c = currentRun();
+  res.json({ running: c?.status === "running" ? withSummary(c) : null, last_error: c?.status === "failed" ? c.error : null, runs: listRuns() });
+}));
+app.get("/agent/bench/:id", wrap(async (req, res) => { res.json(readRun(req.params.id)); }));
+app.post("/agent/bench/start", wrap(async (req, res) => {
+  const { run } = await startRun(Number(req.body.rounds) === 3 ? 3 : 1, llm);
+  res.json({ id: run.id });
+}));
+app.post("/agent/bench/stop", wrap(async (_req, res) => { stopRun(); res.json({ ok: true }); }));
+
 return app;
 }
 
@@ -76,6 +89,6 @@ const PORT = Number(process.env.AGENT_PORT ?? 8787);
 buildApp(makeLLM()).listen(PORT, () => {
   console.log(`ICM agent on http://localhost:${PORT}  provider=${PROVIDER}  model=${MODEL}  workspace=${ICM_ROOT}`);
   if (PROVIDER === "anthropic" && !process.env.ANTHROPIC_API_KEY) console.warn("  ! ANTHROPIC_API_KEY is not set. Chat requests will fail.");
-  if (PROVIDER === "local") console.log(`  local endpoint: ${process.env.LOCAL_LLM_URL ?? "http://localhost:11434/v1"}`);
+  if (PROVIDER === "local") console.log(`  local endpoint: ${LOCAL_INFO}`);
 });
 }

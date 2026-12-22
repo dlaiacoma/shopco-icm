@@ -98,6 +98,7 @@ main { padding: 14px 18px 40px; }
 .modern nav a, .modern .ops-btn { color: #5b6470; border-radius: 6px; margin: 7px 0; }
 .modern nav a:hover, .modern .ops-btn:hover { background: #f0f2f4; }
 .modern nav a.on, .modern .ops-btn.on { background: #ecfdf5; color: #0f766e; font-weight: 600; }
+.modern .ops-btn { height: auto; }
 .modern .ops-menu { background: #fff; border: 1px solid #e3e6ea; border-radius: 8px; margin-top: 2px; }
 .modern .ops-menu button { color: #1c1f24; }
 .modern .ops-menu button:hover { background: #f0f2f4; }

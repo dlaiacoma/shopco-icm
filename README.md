@@ -38,14 +38,13 @@ You need Python 3.11+, Node 20+, and either [Ollama](https://ollama.com) (free, 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\setup.ps1        # once
 ollama pull qwen2.5:14b                                     # once; qwen2.5:7b for GPUs with 12 GB or less
-# Quit Ollama from the tray and restart it once, so OLLAMA_CONTEXT_LENGTH=16384 takes effect
 powershell -ExecutionPolicy Bypass -File .\start-all.ps1    # each time (-Model qwen2.5:7b, -Reseed)
 ```
 
 **macOS / Linux:**
 ```bash
 ./setup.sh && ollama pull qwen2.5:14b                       # once
-OLLAMA_CONTEXT_LENGTH=16384 ollama serve                    # separate terminal, if Ollama isn't already running
+ollama serve                                                # separate terminal, if Ollama isn't already running
 ./start-all.sh                                              # each time
 ```
 
@@ -80,12 +79,16 @@ python -m services.run_services --reseed     # in one terminal (evals assume fre
 cd agent
 npm run smoke        # runtime test: cancel flow with a scripted model (no GPU or key needed)
 npm run test:guards  # round-3 guards: replays the live failure patterns and checks they're corrected
+npm run test:llm     # local-model adapter: context size sent, cut-off prompts flagged (no GPU)
 npm run eval -- --system rag --runs 3     # same golden cases against the LangGraph RAG agent
 npm run repro        # replays the CR-0001 miss and shows the golden case catching it
+npm run testset -- --runs 3               # 10 customer questions on both agents -> Benchmark tab
+npm run test:bench   # checks the benchmark's own grading (no GPU)
 npm run eval         # golden conversations against your configured model -> improve/evals/results/
 cd .. && python tools/triage.py              # scan conversation runs for misses -> improve/triage-report.md
 python tools/sop_to_icm.py check             # SOP coverage + version drift + unloaded rules + tool/role consistency
 python -m rag.tests.test_graph               # RAG wiring test (scripted model)
+python -m rag.tests.test_settings            # both agents ask Ollama for the same setup (no GPU, no services)
 python -m rag.eval_retrieval                 # RAG retrieval quality: recall@k, stale exposure
 python tools/compare_bench.py                # ICM vs RAG benchmark table
 ```

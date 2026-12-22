@@ -11,6 +11,8 @@
 | [3](#round-3-from-instructions-to-guarantees) | [CR-0004](improve/change-requests/CR-0004/CHANGE-REQUEST.md): intake still chats; "where is my …" misrouted · [CR-0005](improve/change-requests/CR-0005/CHANGE-REQUEST.md): answered from memory | **Live eval of round 2** (5/9) | **Runtime guards** (router mode, grounding check, single-turn stages) + routing table |
 | 4 | [CR-0006](improve/change-requests/CR-0006/CHANGE-REQUEST.md): Gold members can cancel until shipped, applied to **both** the ICM agent and a LangGraph RAG agent | Customer feedback (benchmark scenario) | Knowledge (SOP-400 v5.1, GUIDE-500 v1.8) + API, then each architecture's own upgrade path. See the **[ICM vs RAG case study](docs/CASE-STUDY-ICM-vs-RAG.md)** |
 | 5 (RAG) | [CR-0007](improve/change-requests/CR-0007/CHANGE-REQUEST.md): the LangGraph RAG supervisor silently fell back on 1 of 4 live routing decisions | Live trace (`route_fallback`) | **Constrained output** (`with_structured_output`, JSON schema) + cosine vectors + a fallback metric for both systems |
+| 6 (both) | [CR-0008](improve/change-requests/CR-0008/CHANGE-REQUEST.md): the two agents asked Ollama for different setups, and ICM lost part of its prompt | Benchmark dashboard, confirmed in the Ollama server log | **One shared context size**, embeddings on the CPU, fast service calls, and a `prompt_truncated` detector |
+| 7 (ICM) | [CR-0009](improve/change-requests/CR-0009/CHANGE-REQUEST.md): ICM looped and sent blank replies on 2 of 10 benchmark questions | 10-question benchmark, confirmed in the traces | **Finish guard** (read the lookup and answer first), loop stop, no blank replies, and stricter grading |
 
 ### Scoreboard (live model: qwen2.5:14b)
 

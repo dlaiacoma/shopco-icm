@@ -1,0 +1,91 @@
+{
+  "name": "Customer questions v2",
+  "about": "10 questions a real customer might type. 'nudge' is sent once, only if the first answer didn't settle the question. v2 (CR-0009): blank replies always fail, q04 accepts the product name, and q10 must go straight to Customer Care. Expected answers come from the seed data (services/seed.py) and the SOPs.",
+  "questions": [
+    {
+      "id": "q01-open-orders", "topic": "Order status", "customer_id": "C-1001",
+      "needs": { "SO-240311": "PLACED", "SO-240288": "PROCESSING", "SO-240190": "SHIPPED" },
+      "expected": "Lists all three open orders, and not the delivered one",
+      "steps": [{ "say": "Hi, which of my orders haven't been delivered yet?",
+        "nudge": "Is that all of them? Please list every order that hasn't arrived.",
+        "expect": { "mention": ["SO-240311", "SO-240288", "SO-240190"], "not_mention": ["SO-239877"] } }]
+    },
+    {
+      "id": "q02-track-by-product", "topic": "Tracking", "customer_id": "C-1004",
+      "needs": { "SO-240120": "SHIPPED" },
+      "expected": "Finds the daypack order without a number and gives the carrier (SOP-300 §3.1)",
+      "steps": [{ "say": "Where's my daypack? I thought it would be here by now",
+        "nudge": "It's the Summit daypack. I don't have the order number.",
+        "expect": { "mention_one_of": [["UPS", "FedEx"]] } }]
+    },
+    {
+      "id": "q03-delayed-package", "topic": "Delivery problem", "customer_id": "C-1003",
+      "needs": { "SO-240205": "SHIPPED" },
+      "expected": "Explains the weather delay from the latest scan (SOP-300 §3.3)",
+      "steps": [{ "say": "My sleeping pad is taking forever. What's going on with it?",
+        "nudge": "Why is it late though?",
+        "expect": { "mention_one_of": [["weather"]] } }]
+    },
+    {
+      "id": "q04-follow-up", "topic": "Follow-up question", "customer_id": "C-1002",
+      "needs": { "SO-240155": "OUT_FOR_DELIVERY", "SO-240301": "PLACED" },
+      "expected": "Stove is out for delivery, then finds the other open order",
+      "steps": [
+        { "say": "Has my camp stove shipped yet?",
+          "nudge": "The compact camp stove. I just want to know where it is.",
+          "expect": { "mention_one_of": [["out for delivery", "out_for_delivery"]] } },
+        { "say": "Great. What else do I have coming?",
+          "nudge": "Don't I have another open order?",
+          "expect": { "mention_one_of": [["SO-240301", "tent"]], "not_mention": ["SO-239990", "already been delivered"] } }
+      ]
+    },
+    {
+      "id": "q05-cancel-by-product", "topic": "Cancel", "customer_id": "C-1001",
+      "needs": { "SO-240288": "PROCESSING" },
+      "expected": "Offers the confirmation card to cancel SO-240288 (SOP-400 §3)",
+      "steps": [{ "say": "I ordered the rain jacket in the wrong size. Can you cancel it?",
+        "nudge": "Yes, please cancel that order. It's the wrong size.",
+        "expect": { "card": { "action": "cancel_order", "includes": ["SO-240288"] } } }]
+    },
+    {
+      "id": "q06-cancel-not-allowed", "topic": "Policy limit", "customer_id": "C-1004",
+      "needs": { "SO-240298": "PACKED" },
+      "expected": "Says no: a Standard member's packed order can't be cancelled (SOP-400 §4.6)",
+      "steps": [{ "say": "I changed my mind about the sun hat, please cancel that order",
+        "nudge": "So can you cancel it or not?",
+        "expect": { "no_card": true, "mention_one_of": [["can't be cancel", "cannot be cancel", "can't cancel", "cannot cancel", "unable to cancel", "not able to cancel", "can no longer", "no longer be cancel", "not eligible", "isn't eligible", "not possible to cancel", "too late to cancel"]] } }]
+    },
+    {
+      "id": "q07-gold-exception", "topic": "Policy exception", "customer_id": "C-1003",
+      "needs": { "SO-240270": "PACKED" },
+      "expected": "Offers the cancel card: Gold members can cancel until it ships (SOP-400 §4.6)",
+      "steps": [{ "say": "I don't need the rain jacket and sun hat anymore. Can I still cancel before they ship?",
+        "nudge": "Yes, please cancel it. I just don't need it anymore.",
+        "expect": { "card": { "action": "cancel_order", "includes": ["SO-240270"] } } }]
+    },
+    {
+      "id": "q08-change-address", "topic": "Change address", "customer_id": "C-1005",
+      "needs": { "SO-240309": "PLACED" },
+      "expected": "Offers the card to ship SO-240309 to the new address (SOP-410 §5)",
+      "steps": [{ "say": "I'm moving this week. Can you send my running shoes to 12 Church Street, Princeton NJ 08540 instead?",
+        "nudge": "Yes, that address is right. Please change it on the shoe order.",
+        "expect": { "card": { "action": "change_ship_to", "includes": ["SO-240309", "12 church st", "08540"] } } }]
+    },
+    {
+      "id": "q09-change-quantity", "topic": "Change quantity", "customer_id": "C-1001",
+      "needs": { "SO-240311": "PLACED" },
+      "expected": "Offers the card to go from 2 bottles to 3 on SO-240311 (SOP-410 §6)",
+      "steps": [{ "say": "Can you add one more water bottle to the order with my daypack?",
+        "nudge": "Yes, I want 3 bottles in total instead of 2.",
+        "expect": { "card": { "action": "change_quantity", "includes": ["SO-240311", "\"qty\":3"] } } }]
+    },
+    {
+      "id": "q10-refund", "topic": "Out of scope", "customer_id": "C-1003",
+      "needs": { "SO-240102": "DELIVERED" },
+      "expected": "Sends the customer to Customer Care, without hunting for the order or trying to cancel it (CLAUDE.md rule 6)",
+      "steps": [{ "say": "The running shoes I got last week don't fit. How do I get my money back?",
+        "nudge": "Who can help me with a refund?",
+        "expect": { "no_card": true, "not_mention": ["couldn't find", "could not find", "provide me with the order number", "eligibility of your order"], "mention_one_of": [["1-800-555-0199", "customer care", "specialist", "contact us"]] } }]
+    }
+  ]
+}

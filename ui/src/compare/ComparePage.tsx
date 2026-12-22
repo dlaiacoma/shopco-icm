@@ -39,7 +39,7 @@ function summarize(r: TurnResult, ms: number, sys: System): Answer {
     modelCalls: t.filter((e) => e.type === "llm").length,
     inputTokens: t.filter((e) => e.type === "llm").reduce((a, e) => a + (((e.usage as { input_tokens?: number } | null)?.input_tokens) ?? 0), 0),
     ctxTokens: r.context.reduce((a, f) => a + f.tokens, 0),
-    guards: t.filter((e) => ["router_violation", "grounding_violation", "ask_rejected", "auto_close", "route_fallback"].includes(e.type)).map((e) => e.type),
+    guards: t.filter((e) => ["router_violation", "grounding_violation", "ask_rejected", "auto_close", "route_fallback", "premature_finish", "loop_stopped", "no_reply"].includes(e.type)).map((e) => e.type),
     pending: r.pending,
   };
 }

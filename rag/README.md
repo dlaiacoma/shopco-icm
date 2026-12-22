@@ -37,5 +37,6 @@ ollama pull nomic-embed-text          # embeddings (skip for BM25-only)
 python -m rag.ingest                  # build the index
 python -m rag.server                  # :8788; the UI's "Assistant (RAG)" tab talks to it
 python -m rag.tests.test_graph        # wiring test, no GPU needed (services running)
+python -m rag.tests.test_settings     # same Ollama setup as the ICM agent
 python -m rag.eval_retrieval          # retrieval quality
 ```

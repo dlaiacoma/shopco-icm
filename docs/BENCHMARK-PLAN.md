@@ -42,7 +42,7 @@ It gets its own **"Assistant (RAG)"** tab next to the ICM one in the UI, for sid
 ### Efficiency at scale
 | Metric | Definition |
 |---|---|
-| Context tokens per turn | Input tokens sent to the model per turn (ICM ≈ 1.7–2.6k per stage, measured) |
+| Context tokens per turn | Input tokens sent to the model per turn (ICM ≈ 3–4k per model call, measured, and usually about three calls per order question) |
 | Context growth | Tokens at turn 10 ÷ tokens at turn 1 of a long conversation |
 | Model calls per resolved case | Supervisor hops, specialist calls, retries |
 | Latency p50/p95 | Per turn and per resolved case |

@@ -44,10 +44,9 @@ class HybridRetriever(BaseRetriever):
 
     def _vector(self, query: str, n: int) -> list[tuple[Document, float]]:
         from langchain_chroma import Chroma
-        from langchain_ollama import OllamaEmbeddings
         store = Chroma(collection_name=config.COLLECTION, persist_directory=str(config.CHROMA_DIR),
                        collection_metadata=config.COLLECTION_METADATA,
-                       embedding_function=OllamaEmbeddings(model=config.EMBED_MODEL, base_url=config.OLLAMA_URL))
+                       embedding_function=config.make_embeddings())
         # cosine distance -> cosine similarity (1 = identical)
         return [(d, 1 - float(dist)) for d, dist in store.similarity_search_with_score(query, k=n)]
 

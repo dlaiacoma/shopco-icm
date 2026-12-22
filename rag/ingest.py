@@ -76,8 +76,7 @@ def main(argv=None) -> int:
     if not a.bm25_only:
         try:
             from langchain_chroma import Chroma
-            from langchain_ollama import OllamaEmbeddings
-            emb = OllamaEmbeddings(model=config.EMBED_MODEL, base_url=config.OLLAMA_URL)
+            emb = config.make_embeddings()
             store = Chroma(collection_name=config.COLLECTION, embedding_function=emb,
                            persist_directory=str(config.CHROMA_DIR), collection_metadata=config.COLLECTION_METADATA)
             space = (store._collection.metadata or {}).get("hnsw:space", "l2")

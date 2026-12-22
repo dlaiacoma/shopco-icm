@@ -10,7 +10,10 @@
     "smoke": "tsx test/smoke.ts",
     "eval": "tsx test/eval.ts",
     "repro": "tsx test/repro-cr0001.ts",
-    "test:guards": "tsx test/guards.ts"
+    "test:guards": "tsx test/guards.ts",
+    "test:llm": "tsx test/llm.ts",
+    "testset": "tsx test/testset.ts",
+    "test:bench": "tsx test/bench.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.22.0",

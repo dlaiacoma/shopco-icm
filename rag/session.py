@@ -21,18 +21,33 @@ def make_model():
         from langchain_anthropic import ChatAnthropic
         return ChatAnthropic(model=config.ANTHROPIC_MODEL, max_tokens=1200, temperature=0.2)
     from langchain_ollama import ChatOllama
-    return ChatOllama(model=config.LOCAL_MODEL, base_url=config.OLLAMA_URL, temperature=0.2, num_ctx=16384)
+    return ChatOllama(model=config.LOCAL_MODEL, base_url=config.OLLAMA_URL, temperature=0.2,
+                      num_ctx=config.NUM_CTX, num_predict=config.MAX_OUTPUT, keep_alive=config.KEEP_ALIVE)
 
 
 class _Usage(BaseCallbackHandler):
     def __init__(self, session: "Session"):
         self.s = session
+        self.chars: dict = {}
 
-    def on_llm_end(self, response, **kwargs: Any) -> None:
+    def on_chat_model_start(self, serialized, messages, *, run_id=None, **kwargs: Any) -> None:
+        self.chars[run_id] = sum(len(str(m.content)) for batch in messages for m in batch)
+
+    def on_llm_end(self, response, *, run_id=None, **kwargs: Any) -> None:
         try:
             msg = response.generations[0][0].message
             u = getattr(msg, "usage_metadata", None) or {}
-            self.s.log("llm", usage={"input_tokens": u.get("input_tokens", 0), "output_tokens": u.get("output_tokens", 0)})
+            read = u.get("input_tokens", 0)
+            usage = {"input_tokens": read, "output_tokens": u.get("output_tokens", 0)}
+            load = (getattr(msg, "response_metadata", None) or {}).get("load_duration")
+            if load is not None:
+                usage["load_ms"] = round(load / 1e6)
+            # Same two signs of a cut-off prompt as agent/src/llm.ts: far fewer tokens read than sent, or a full window.
+            sent = self.chars.pop(run_id, 0)
+            full = config.PROVIDER == "local" and read + usage["output_tokens"] >= config.NUM_CTX
+            if read and (read < 0.7 * sent / 4 or full):
+                usage["truncated"] = True
+            self.s.log("llm", usage=usage)
         except Exception:  # noqa: BLE001
             self.s.log("llm", usage=None)
 
@@ -128,7 +143,7 @@ class Session:
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
 
 
 STAGES = ["supervisor", *AGENTS]

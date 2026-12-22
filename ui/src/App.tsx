@@ -6,6 +6,7 @@ import TrackingPage from "./pages/TrackingPage";
 import OrderMgmtPage from "./pages/OrderMgmtPage";
 import AssistantPage from "./assistant/AssistantPage";
 import ComparePage from "./compare/ComparePage";
+import BenchmarkPage from "./benchmark/BenchmarkPage";
 
 const TABS = [
   { id: "addresses", label: "Addresses" },
@@ -14,11 +15,12 @@ const TABS = [
   { id: "manage", label: "Order Management" },
 ] as const;
 type OpsTab = (typeof TABS)[number]["id"];
-type Tab = OpsTab | "assistant" | "rag" | "compare";
+type Tab = OpsTab | "assistant" | "rag" | "compare" | "bench";
 const AI_TABS = [
   { id: "assistant", label: "✦ Assistant (ICM)" },
   { id: "rag", label: "✦ Assistant (RAG)" },
   { id: "compare", label: "⇄ Compare" },
+  { id: "bench", label: "▤ Benchmark" },
 ] as const;
 
 /** "Platform Operations" menu: the four legacy screens, one per service. */
@@ -60,7 +62,7 @@ export default function App() {
   const cust = customers.find((c) => c.id === cid);
 
   return (
-    <div className={tab === "assistant" || tab === "rag" || tab === "compare" ? "app modern" : "app legacy"}>
+    <div className={AI_TABS.some((t) => t.id === tab) ? "app modern" : "app legacy"}>
       <header>
         <div className="brand">ShopCo <span>Care Console</span> <em>v2.3</em></div>
         <nav>
@@ -79,7 +81,7 @@ export default function App() {
         </div>
       </header>
       {down && <div className="error">Can't reach the services. Start them with <code>python -m services.run_services</code>.</div>}
-      {cust && !["assistant", "rag", "compare"].includes(tab) && (
+      {cust && !AI_TABS.some((t) => t.id === tab) && (
         <div className="custbar">
           <b>{cust.first_name} {cust.last_name}</b> · {cust.email} · {cust.phone} · {cust.tier} member since {cust.member_since}
         </div>
@@ -92,6 +94,7 @@ export default function App() {
         {tab === "assistant" && cust && <AssistantPage key="icm" customer={cust} system="icm" />}
         {tab === "rag" && cust && <AssistantPage key="rag" customer={cust} system="rag" />}
         {tab === "compare" && cust && <ComparePage customer={cust} />}
+        {tab === "bench" && <BenchmarkPage />}
       </main>
     </div>
   );

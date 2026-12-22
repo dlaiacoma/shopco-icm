@@ -15,6 +15,7 @@ from langgraph.types import interrupt
 
 from rag import config
 
+CLIENT = httpx.Client(timeout=10)  # one pooled client: opening a new one per call is slow (CR-0008)
 MANIFEST = json.loads(config.TOOLS_MANIFEST.read_text())["entries"]
 BY_NAME = {e["name"]: e for e in MANIFEST}
 
@@ -32,13 +33,13 @@ def http(e: dict, params: dict, actor: str | None = None) -> tuple[bool, int, An
     body = {k: params[k] for k in e["body_params"] if k in params}
     if actor:
         body["actor"] = actor
-    r = httpx.request(e["method"], _url(e, params), json=body if (body or e["method"] != "GET") else None, timeout=10)
+    r = CLIENT.request(e["method"], _url(e, params), json=body if (body or e["method"] != "GET") else None)
     data = r.json() if r.content else None
     return r.is_success, r.status_code, data if r.is_success else (data or {}).get("detail", data)
 
 
 def owns(order_id: str, customer_id: str) -> bool:
-    r = httpx.get(f"{config.ORDER_STATUS_SVC}/orders/{order_id}", timeout=10)
+    r = CLIENT.get(f"{config.ORDER_STATUS_SVC}/orders/{order_id}")
     return r.is_success and r.json().get("customer_id") == customer_id
 
 

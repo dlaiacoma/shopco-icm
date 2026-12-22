@@ -47,7 +47,7 @@ The script:
 1. installs the Python packages (`services\requirements.txt`);
 2. runs `npm install` in `agent\` and `ui\`;
 3. creates the dummy database (`data\shop.db`);
-4. if Ollama is installed, permanently sets `OLLAMA_CONTEXT_LENGTH=16384` for your user and tells you if no Qwen model has been pulled.
+4. if Ollama is installed, tells you if no Qwen model has been pulled.
 
 <details><summary>Doing the same thing by hand</summary>
 
@@ -60,26 +60,21 @@ pip install -r services\requirements.txt
 cd agent; npm install; cd ..
 cd ui;    npm install; cd ..
 python -m services.seed
-setx OLLAMA_CONTEXT_LENGTH 16384          # only if using Ollama
 ollama pull qwen2.5:14b                   # or qwen2.5:7b
 ```
 </details>
 
-### Ollama: make the context setting take effect (important)
+### Context window: nothing to set
 
-Ollama's default context window is too small for the ICM prompts. Each stage sends about 2–3k tokens of instructions plus the tool definitions. If they're cut off, the model quietly ignores parts of its instructions.
+Both agents ask Ollama for an **8,192-token** window with every request (CR-0008), so `OLLAMA_CONTEXT_LENGTH` no longer matters and Ollama needs no restart. 8,192 is meant to keep qwen2.5:14b fully on a 12 GB GPU; at 16,384 part of it ran on the CPU.
 
-`setx` only affects programs started **after** it runs, so restart Ollama once:
+| Variable | Default | Meaning |
+|---|---|---|
+| `LOCAL_NUM_CTX` | `8192` | Context window for **both** agents. Set it before starting them, and always to the same value for both, or Ollama reloads the model every time they alternate |
+| `LOCAL_KEEP_ALIVE` | `30m` | How long Ollama keeps the chat model loaded |
+| `RAG_EMBED_NUM_GPU` | `0` | GPU layers for the embedding model. 0 runs it on the CPU, so it doesn't compete with the chat model |
 
-1. Right-click the llama icon in the system tray → **Quit Ollama**.
-2. Start **Ollama** again from the Start menu.
-
-The alternative is to run Ollama in a window of its own each time:
-```powershell
-Get-Process ollama* | Stop-Process -Force     # stop the tray copy, which holds port 11434
-$env:OLLAMA_CONTEXT_LENGTH = "16384"          # PowerShell syntax; VAR=value cmd is bash-only
-ollama serve                                  # leave this window open
-```
+If an agent isn't using Ollama (LM Studio, llama.cpp, vLLM), set `LOCAL_LLM_URL` to that server's `.../v1` address and set the context size in that server.
 
 ## 1b. One-time setup (macOS / Linux)
 
@@ -87,7 +82,6 @@ ollama serve                                  # leave this window open
 ./setup.sh
 ollama pull qwen2.5:14b                       # if using a local model
 ```
-Run Ollama with `OLLAMA_CONTEXT_LENGTH=16384 ollama serve`, or set the variable for the Ollama app per Ollama's docs.
 
 ---
 
@@ -139,7 +133,7 @@ npm run dev
 | Agent window | `ICM agent on http://localhost:8787  provider=local  model=qwen2.5:14b` |
 | http://localhost:5173 | Care Console loads with customer **C-1001: Maria Alvarez** selected |
 | http://localhost:8001/docs | Swagger page for the Address Service (likewise 8002, 8003, 8004) |
-| `ollama ps` after your first chat message | Model listed, **CONTEXT 16384**, ideally **100% GPU** |
+| `ollama ps` after your first chat message | Model listed, **CONTEXT 8192**, ideally **100% GPU**. It should stay the same model instance when you use the Compare tab |
 
 ---
 
@@ -257,14 +251,32 @@ If you change an SOP's version, `check` reports **DRIFT** on every stage that ci
 
 ---
 
+## Benchmark tab
+
+**▤ Benchmark** asks both agents the same 10 customer questions, one agent at a time, and compares answers, time, tokens and estimated cost.
+
+1. Use fresh demo data: `.\start-all.ps1 -Reseed`. The run refuses to start if the orders it needs have changed.
+2. Open **Benchmark**, choose *Ask once* or *Ask 3 times*, and press **Run benchmark**. Don't chat with the agents while it runs.
+3. Open any question to read both conversations and see why an answer passed or failed.
+
+- **Questions and expected answers:** `improve/evals/testset/questions.json`. Edit the file to change them.
+- **Results:** one file per run in `improve/benchmarks/testset/`.
+- **Follow-ups:** if the first answer falls short, the customer sends one scripted follow-up. "Solved after a follow-up" means that second message was needed.
+- **Grading** is automatic and looks for facts or the right confirmation card. It can't judge tone, so read the answers too.
+- Nothing is changed in the shop: a change only gets as far as its confirmation card.
+- **Cost** is an estimate: the local model's token counts at Claude's list prices from 2026-12-21, without prompt caching.
+- Command line: `cd agent; npm.cmd run testset -- --runs 3`
+
+---
+
 ## Troubleshooting
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `'OLLAMA_CONTEXT_LENGTH=16384' is not recognized as the name of a cmdlet` | `VAR=value command` is bash syntax | In PowerShell: `$env:OLLAMA_CONTEXT_LENGTH = "16384"`, then `ollama serve` on the next line |
-| `ollama serve` → `bind: Only one usage of each socket address` | The Ollama tray app is already serving on port 11434 | `Get-Process ollama* \| Stop-Process -Force` and run serve again, **or** use `setx` and restart the tray app (§1) |
+| `ollama serve` → `bind: Only one usage of each socket address` | The Ollama tray app is already serving on port 11434 | `Get-Process ollama* \| Stop-Process -Force` and run serve again, or just keep using the tray app |
 | `ollama serve` log says `total blobs: 0` but you pulled a model | That log line isn't reliable | Trust `ollama list`. If the model is listed, you're fine |
-| `ollama ps` shows CONTEXT 4096 or 8192 | The context setting didn't reach the running Ollama | An older copy is still running. Stop it with `Get-Process ollama* \| Stop-Process -Force` and restart (§1) |
+| `ollama ps` shows a CONTEXT other than 8192 | An agent from before CR-0008 is still running, or `LOCAL_NUM_CTX` is set | Restart both agent windows |
+| `! The prompt didn't fit the context window` in an agent window, or `prompt_truncated` in triage | A long conversation outgrew the window, so the model lost part of its instructions | Start a new conversation, or set `LOCAL_NUM_CTX` higher for both agents (slower on 12 GB) |
 | `ollama ps` shows a split like `25%/75% CPU/GPU` | The model plus context doesn't fit in GPU memory | Works but is slow. Switch to `qwen2.5:7b` (`-Model qwen2.5:7b`) |
 | `npm : File C:\Program Files\nodejs\npm.ps1 cannot be loaded because running scripts is disabled` | PowerShell's execution policy blocks `npm.ps1` | One-time: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` (answer Y). Or type `npm.cmd` in place of `npm` (`npm.cmd install`, `npm.cmd start`, `npm.cmd run dev`). The project's `.ps1` scripts already use `npm.cmd` |
 | `running scripts is disabled on this system` when running `setup.ps1` / `start-all.ps1` | Same execution policy | Run them as `powershell -ExecutionPolicy Bypass -File .\script.ps1`, or set `RemoteSigned` as above |
@@ -278,6 +290,6 @@ If you change an SOP's version, `check` reports **DRIFT** on every stage that ci
 | Assistant: `Local model error 404 … model not found` | `LOCAL_MODEL` doesn't match an installed model | Run `ollama list` and set `LOCAL_MODEL` to the exact name |
 | Assistant: `Local model error … ECONNREFUSED` | Ollama isn't running | Start the tray app or `ollama serve` |
 | Assistant: "Unknown session" | The agent restarted, which clears sessions held in memory | Click **New conversation** |
-| Assistant replies but skips steps or ignores rules | Context truncated, or the model is too small | Check `ollama ps` shows 16384. Try `qwen2.5:14b` or Claude |
+| Assistant replies but skips steps or ignores rules | Context truncated, or the model is too small | Look for `prompt_truncated` in `python tools/triage.py`. Try `qwen2.5:14b` or Claude |
 | Assistant stuck with input disabled | A confirmation card is waiting | Click **Confirm** or **Decline** on the card |
 | An order "can't be changed" when you expected it to be | You changed it earlier in this session | Reseed the data (§4) |
