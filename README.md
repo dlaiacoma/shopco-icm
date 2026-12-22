@@ -3,6 +3,10 @@
 A mock e-commerce customer-care platform, built to show how real SOPs and real APIs can be compiled into an
 **ICM (Interpretable Context Methodology)** chatbot: numbered stage folders and Markdown contracts, with one agent reading the right files at the right time.
 
+This Gist! Compare two different Agent architectures and their usage.  One is a RAG based multi-agent system and the other is an ICM (Interpretable Context Methodology) agent.  See real time token use, accuracy, speed, and knowledge improvements!
+<img width="1048" height="937" alt="image" src="https://github.com/user-attachments/assets/5d86cb1f-df56-4c3e-9405-2ca07cd6d930" />
+
+
 | Step | What | Where |
 |---|---|---|
 | 1 | Four Python microservices with dummy data: **Address** (with validation), **Order Status**, **Tracking**, **Order Management** | `services/` |
